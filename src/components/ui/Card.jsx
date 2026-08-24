@@ -9,6 +9,10 @@ import { cn } from "../../lib/utils";
  * on a screen white; the gradient card is a deliberate accent, not a
  * pattern to repeat.
  *
+ * Pass `as={Link} to="/somewhere"` (or `as="a" href="..."`) to render the
+ * whole card as a single focusable, keyboard-operable link instead of a
+ * plain `<div>` — e.g. for a clickable StatCard.
+ *
  * Composition:
  *   <Card>
  *     <CardHeader>
@@ -19,9 +23,9 @@ import { cn } from "../../lib/utils";
  *     <CardFooter>...</CardFooter>
  *   </Card>
  */
-export function Card({ variant = "default", className, children, ...props }) {
+export function Card({ as: Component = "div", variant = "default", className, children, ...props }) {
   return (
-    <div
+    <Component
       className={cn(
         "rounded-xl",
         variant === "gradient"
@@ -32,7 +36,7 @@ export function Card({ variant = "default", className, children, ...props }) {
       {...props}
     >
       {children}
-    </div>
+    </Component>
   );
 }
 

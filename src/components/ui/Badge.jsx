@@ -46,12 +46,21 @@ export function Badge({ tone = "neutral", className, children, ...props }) {
  * Props:
  * - value: number — e.g. 4 or -2. The sign is derived from this value.
  * - suffix: string — appended after the number, e.g. "%" or " pts" (default "")
+ * - subtle: boolean — use a translucent white style instead of green/red
+ *   (for use on a colored/gradient surface, where a semantic red would
+ *   read poorly). Direction is still conveyed by the icon and sign, never
+ *   by color alone, in either style.
+ *
+ * Usage:
+ *   <TrendBadge value={4} suffix="%" />
+ *   <TrendBadge value={-2} subtle />
  */
-export function TrendBadge({ value, suffix = "", className, ...props }) {
+export function TrendBadge({ value, suffix = "", subtle = false, className, ...props }) {
   const direction = value > 0 ? "up" : value < 0 ? "down" : "flat";
   const Icon = direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : Minus;
-  const tone =
-    direction === "up"
+  const tone = subtle
+    ? "bg-white/15 text-white"
+    : direction === "up"
       ? "bg-success-100 text-success-700"
       : direction === "down"
         ? "bg-danger-100 text-danger-700"
