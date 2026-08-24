@@ -39,6 +39,7 @@ export default function SelfReviewPage() {
       <PageShell>
         <PageHeader title="Self-Review" subtitle="Rate your own attempt against the rubric." />
         <EmptyState
+          titleAs="h2"
           icon={<ClipboardList className="size-5" aria-hidden="true" />}
           title="No attempt to review"
           description="Submit a timed practice attempt first, then come back here to self-review it."

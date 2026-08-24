@@ -45,7 +45,7 @@
   --color-neutral-200: #e1e1ea;
   --color-neutral-300: #c9c9d6;
   --color-neutral-400: #a3a3b5;
-  --color-neutral-500: #7c7c92;
+  --color-neutral-500: #6b6b80;
   --color-neutral-600: #5c5c72;
   --color-neutral-700: #45455a;
   --color-neutral-800: #2b2b3d;
@@ -64,11 +64,12 @@
   --color-danger-500: #e2483f;
   --color-danger-600: #c9362d;
   --color-danger-700: #a32a23;
+  --color-danger-800: #822119;
 
   --color-warning-50: #fffaeb;
   --color-warning-100: #fef0c7;
   --color-warning-500: #e5a325;
-  --color-warning-600: #b9810f;
+  --color-warning-600: #8a5f0b;
 
   /* ---- Radius scale (large, soft) --------------------------------------- */
   --radius-sm: 10px;

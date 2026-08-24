@@ -54,6 +54,7 @@ export default function DashboardPage() {
         <DashboardSkeleton />
       ) : isEmpty ? (
         <EmptyState
+          titleAs="h2"
           icon={<Timer className="size-5" aria-hidden="true" />}
           title="No attempts yet"
           description="Start your first timed practice to see your stats and history here."

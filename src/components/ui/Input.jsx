@@ -48,7 +48,7 @@ export const Input = forwardRef(function Input(
         aria-describedby={describedBy}
         className={cn(
           "h-10 rounded-md border border-neutral-200 bg-white px-3.5 text-body text-neutral-900 shadow-xs",
-          "placeholder:text-neutral-400",
+          "placeholder:text-neutral-500",
           "focus-visible:border-primary-600",
           error && "border-danger-500",
           className,

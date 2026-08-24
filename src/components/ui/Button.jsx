@@ -30,7 +30,7 @@ const VARIANT_CLASSES = {
   ghost:
     "bg-transparent text-neutral-700 hover:bg-neutral-100 active:bg-neutral-200",
   danger:
-    "bg-danger-500 text-white hover:bg-danger-600 active:bg-danger-700 shadow-sm",
+    "bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-800 shadow-sm",
 };
 
 const SIZE_CLASSES = {

@@ -158,6 +158,7 @@ export default function PracticePage() {
       <PageShell>
         <PageHeader title="Practice" subtitle="Pick a challenge and start your timed session." />
         <EmptyState
+          titleAs="h2"
           icon={<FileQuestion className="size-5" aria-hidden="true" />}
           title="No prompt selected"
           description="Choose a design challenge from the Prompt Bank to start a timed session."
@@ -278,6 +279,11 @@ export default function PracticePage() {
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-4 px-4 py-6 sm:px-6">
+      {/* Visually-hidden page heading — the sticky bar below shows the
+          prompt title visibly, but a page in "running"/"timeUp" phase
+          otherwise has no <h1> at all for AT users navigating by heading. */}
+      <h1 className="sr-only">{prompt.title}</h1>
+
       <p className="sr-only" role="status" aria-live="polite">
         {timerAnnouncement}
       </p>

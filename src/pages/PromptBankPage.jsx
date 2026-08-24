@@ -87,6 +87,7 @@ export default function PromptBankPage() {
 
       {filteredPrompts.length === 0 ? (
         <EmptyState
+          titleAs="h2"
           icon={<SearchX className="size-5" aria-hidden="true" />}
           title="No prompts match these filters"
           description="Try clearing one to see more challenges."
@@ -116,7 +117,7 @@ function PromptCard({ prompt }) {
           <DifficultyBadge level={prompt.difficulty} />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
-          <h3 className="text-h3 text-neutral-900">{prompt.title}</h3>
+          <h2 className="text-h3 text-neutral-900">{prompt.title}</h2>
           <p className="text-body text-neutral-500">{prompt.description}</p>
         </div>
         <div className="flex items-center justify-between gap-3 pt-1">

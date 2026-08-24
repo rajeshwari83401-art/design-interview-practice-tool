@@ -54,7 +54,7 @@ export function StatCard({
           <span
             className={cn(
               "text-small font-medium",
-              isGradient ? "text-white/80" : "text-neutral-500",
+              isGradient ? "text-white" : "text-neutral-500",
             )}
           >
             {label}
@@ -81,7 +81,7 @@ export function StatCard({
               <span
                 className={cn(
                   "text-caption",
-                  isGradient ? "text-white/70" : "text-neutral-500",
+                  isGradient ? "text-white" : "text-neutral-500",
                 )}
               >
                 {comparisonLabel}

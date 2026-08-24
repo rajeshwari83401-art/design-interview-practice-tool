@@ -22,7 +22,7 @@ export function CriterionComparisonCard({ criterion, selfScore, aiScore, justifi
     <Card>
       <CardContent className="flex flex-col gap-4">
         <div>
-          <h3 className="text-h3 text-neutral-900">{criterion.name}</h3>
+          <h2 className="text-h3 text-neutral-900">{criterion.name}</h2>
           <p className="mt-1 text-body text-neutral-500">{criterion.question}</p>
         </div>
         <div className="flex flex-col gap-5 sm:flex-row sm:gap-10">
@@ -48,10 +48,10 @@ export function CriterionComparisonCard({ criterion, selfScore, aiScore, justifi
 export function ScoreTotal({ label, value, max }) {
   return (
     <div>
-      <p className="text-small text-white/70">{label}</p>
+      <p className="text-small text-white">{label}</p>
       <p className="text-h2 text-white">
         {value}
-        <span className="text-body-lg text-white/70"> / {max}</span>
+        <span className="text-body-lg text-white"> / {max}</span>
       </p>
     </div>
   );

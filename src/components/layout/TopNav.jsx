@@ -187,7 +187,7 @@ function NotificationMenu({ notifications }) {
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-danger-500 text-[10px] font-bold text-white"
+            className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-danger-600 text-[10px] font-bold text-white"
           >
             {count > 9 ? "9+" : count}
           </span>
@@ -213,7 +213,7 @@ function NotificationMenu({ notifications }) {
                   className="rounded-lg px-3 py-2.5 hover:bg-neutral-50"
                 >
                   <p className="text-small text-neutral-800">{notification.message}</p>
-                  <p className="mt-0.5 text-caption text-neutral-400">{notification.timeAgo}</p>
+                  <p className="mt-0.5 text-caption text-neutral-500">{notification.timeAgo}</p>
                 </li>
               ))}
             </ul>
@@ -260,6 +260,7 @@ function ProfileMenu({ user }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-label={`Account menu for ${user.name}`}
         className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-neutral-100"
       >
         <span
@@ -272,7 +273,7 @@ function ProfileMenu({ user }) {
           {user.name}
         </span>
         <ChevronDown
-          className={cn("size-4 text-neutral-400 transition-transform", open && "rotate-180")}
+          className={cn("size-4 text-neutral-500 transition-transform", open && "rotate-180")}
           aria-hidden="true"
         />
       </button>

@@ -48,7 +48,12 @@ export function CardHeader({ className, children, ...props }) {
   );
 }
 
-export function CardTitle({ className, as: Component = "h3", children, ...props }) {
+/** Defaults to h2 — every page's PageHeader renders the h1, and CardTitle
+ * is almost always the next heading level down with nothing at h2 in
+ * between, so h2 is the level that keeps the outline sequential. Pass
+ * `as="h3"` only when a CardTitle is genuinely nested under another
+ * heading already on the page. */
+export function CardTitle({ className, as: Component = "h2", children, ...props }) {
   return (
     <Component className={cn("text-h3 text-current", className)} {...props}>
       {children}
@@ -59,7 +64,7 @@ export function CardTitle({ className, as: Component = "h3", children, ...props 
 export function CardSubtitle({ className, children, ...props }) {
   return (
     <p
-      className={cn("text-small text-neutral-500 [.text-white_&]:text-white/75", className)}
+      className={cn("text-small text-neutral-500 [.text-white_&]:text-white", className)}
       {...props}
     >
       {children}

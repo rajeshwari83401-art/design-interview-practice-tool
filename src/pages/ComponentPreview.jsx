@@ -62,7 +62,7 @@ export default function ComponentPreview() {
               Welcome back, {mockUser.name.split(" ")[0]}
             </span>
             <h2 className="text-h1 text-white">Ready for today's timed practice?</h2>
-            <p className="max-w-md text-body-lg text-white/80">
+            <p className="max-w-md text-body-lg text-white">
               Pick a design challenge, sketch your solution under a countdown, then get scored by
               a rubric and AI feedback.
             </p>
@@ -187,6 +187,7 @@ export default function ComponentPreview() {
 
       {/* Empty state */}
       <EmptyState
+        titleAs="h2"
         title="No attempts yet"
         description="Start your first timed practice to see it here."
         action={<Button>Start Practice</Button>}

@@ -31,7 +31,7 @@ export function ScorePills({ label, value, tone = "neutral" }) {
                 ? tone === "primary"
                   ? "border-primary-600 bg-primary-600 text-white"
                   : "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-200 text-neutral-400",
+                : "border-neutral-200 text-neutral-500",
             )}
           >
             {option}

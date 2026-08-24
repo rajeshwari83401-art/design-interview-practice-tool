@@ -93,6 +93,7 @@ export default function AttemptDetailPage() {
       <PageShell>
         <PageHeader title="Attempt Not Found" subtitle="We couldn't find that attempt." />
         <EmptyState
+          titleAs="h2"
           icon={<FileQuestion className="size-5" aria-hidden="true" />}
           title="Attempt not found"
           description="This attempt may have been removed, or the link you followed is out of date."
@@ -155,7 +156,7 @@ export default function AttemptDetailPage() {
             alt={`Whiteboard sketch of the design solution for "${attempt.promptTitle}"`}
             className="w-full rounded-lg border border-neutral-200"
           />
-          <p className="text-caption text-neutral-400">
+          <p className="text-caption text-neutral-500">
             Placeholder — real canvas snapshots will appear here once export is wired up.
           </p>
         </CardContent>

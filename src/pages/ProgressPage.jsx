@@ -46,6 +46,7 @@ export default function ProgressPage() {
           subtitle="Track how your self-review and AI scores trend over time."
         />
         <EmptyState
+          titleAs="h2"
           icon={<TrendingUp className="size-5" aria-hidden="true" />}
           title="No progress to show yet"
           description="Complete a timed practice attempt to start building your score history and trends here."
@@ -244,7 +245,7 @@ function SortableHeader({ column, sortKey, sortDir, onSort }) {
       >
         {column.label}
         <Icon
-          className={cn("size-3.5", isActive ? "text-neutral-700" : "text-neutral-400")}
+          className={cn("size-3.5", isActive ? "text-neutral-700" : "text-neutral-500")}
           aria-hidden="true"
         />
       </button>

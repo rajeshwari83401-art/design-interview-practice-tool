@@ -62,6 +62,7 @@ export default function AiFeedbackPage() {
           subtitle="See how AI scoring compares to your self-review."
         />
         <EmptyState
+          titleAs="h2"
           icon={<ClipboardList className="size-5" aria-hidden="true" />}
           title="No self-review found"
           description="Complete a self-review for a timed attempt first, then AI feedback will show up here."
@@ -100,6 +101,7 @@ export default function AiFeedbackPage() {
 
       {status === "error" && (
         <EmptyState
+          titleAs="h2"
           icon={<AlertTriangle className="size-5" aria-hidden="true" />}
           title="We couldn't generate AI feedback"
           description="Something went wrong scoring your attempt against the rubric. Your self-review is safe — try again."
