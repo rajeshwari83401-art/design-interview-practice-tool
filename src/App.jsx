@@ -1,22 +1,20 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { TopNav } from "./components/layout";
-import { PageShell } from "./components/layout/PageShell";
-import { EmptyState } from "./components/ui";
-import { NAV_ITEMS } from "./lib/constants";
+import { NAV_ITEMS, AUTH_ROUTES } from "./lib/constants";
+import { mockUser } from "./data/mock/user";
+import { mockNotifications } from "./data/mock/notifications";
 import ComponentPreview from "./pages/ComponentPreview";
-
-function ComingSoon({ title }) {
-  return (
-    <PageShell>
-      <EmptyState
-        title={`${title} is coming soon`}
-        description="This screen hasn't been built yet — check back after the next round of work."
-      />
-    </PageShell>
-  );
-}
+import DashboardPage from "./pages/DashboardPage";
+import PromptBankPage from "./pages/PromptBankPage";
+import PracticePage from "./pages/PracticePage";
+import ProgressPage from "./pages/ProgressPage";
+import LoginPage from "./pages/LoginPage";
+import SignupPage from "./pages/SignupPage";
 
 export default function App() {
+  const location = useLocation();
+  const showTopNav = !AUTH_ROUTES.includes(location.pathname);
+
   return (
     <>
       <a
@@ -25,12 +23,19 @@ export default function App() {
       >
         Skip to main content
       </a>
-      <TopNav items={NAV_ITEMS} />
-      <div id="main-content">
+      {showTopNav && (
+        <TopNav items={NAV_ITEMS} user={mockUser} notifications={mockNotifications} />
+      )}
+      <div id="main-content" tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<ComponentPreview />} />
-          <Route path="/practice" element={<ComingSoon title="Practice" />} />
-          <Route path="/history" element={<ComingSoon title="History" />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/prompts" element={<PromptBankPage />} />
+          <Route path="/practice" element={<PracticePage />} />
+          <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/preview" element={<ComponentPreview />} />
         </Routes>
       </div>
     </>

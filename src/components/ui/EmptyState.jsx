@@ -10,6 +10,9 @@ import { cn } from "../../lib/utils";
  * - title: string — required, e.g. "No attempts yet"
  * - description: string — required, e.g. "Start your first timed practice to see it here."
  * - action: ReactNode (optional) — typically a <Button>
+ * - titleAs: heading tag for the title (default "h3") — pass "h1" when this
+ *   EmptyState is the only heading on the page (e.g. a standalone auth
+ *   screen with no PageHeader), so the page still has exactly one <h1>
  *
  * Usage:
  *   <EmptyState
@@ -18,7 +21,7 @@ import { cn } from "../../lib/utils";
  *     action={<Button>Start Practice</Button>}
  *   />
  */
-export function EmptyState({ icon, title, description, action, className }) {
+export function EmptyState({ icon, title, description, action, titleAs: Title = "h3", className }) {
   return (
     <div
       className={cn(
@@ -35,7 +38,7 @@ export function EmptyState({ icon, title, description, action, className }) {
         </span>
       )}
       <div className="flex flex-col gap-1">
-        <h3 className="text-h3 text-neutral-900">{title}</h3>
+        <Title className="text-h3 text-neutral-900">{title}</Title>
         <p className="max-w-sm text-body text-neutral-500">{description}</p>
       </div>
       {action && <div className="mt-2">{action}</div>}
