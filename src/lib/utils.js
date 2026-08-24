@@ -7,3 +7,8 @@ import { clsx } from "clsx";
 export function cn(...inputs) {
   return clsx(...inputs);
 }
+
+/** Simple, permissive email format check for client-side form validation. */
+export function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}

@@ -7,4 +7,4 @@ export const NAV_ITEMS = [
 ];
 
 /** Routes that render their own minimal layout instead of the app TopNav. */
-export const AUTH_ROUTES = ["/login", "/signup"];
+export const AUTH_ROUTES = ["/login", "/signup", "/forgot-password"];
