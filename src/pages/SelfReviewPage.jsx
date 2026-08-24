@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, ClipboardList } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ClipboardList } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import { Card, CardContent, Button, EmptyState } from "../components/ui";
 import { mockPrompts } from "../data/mock/prompts";
@@ -16,10 +16,10 @@ const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
  */
 export default function SelfReviewPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const prompt = mockPrompts.find((item) => item.id === searchParams.get("prompt"));
 
   const [ratings, setRatings] = useState({});
-  const [submitted, setSubmitted] = useState(false);
 
   const ratedCount = Object.keys(ratings).length;
   const allRated = ratedCount === RUBRIC_CRITERIA.length;
@@ -31,7 +31,7 @@ export default function SelfReviewPage() {
 
   function handleSubmitReview() {
     if (!allRated) return;
-    setSubmitted(true);
+    navigate(`/practice/feedback?prompt=${prompt.id}`, { state: { ratings } });
   }
 
   if (!prompt) {
@@ -48,36 +48,6 @@ export default function SelfReviewPage() {
             </Button>
           }
         />
-      </PageShell>
-    );
-  }
-
-  if (submitted) {
-    return (
-      <PageShell>
-        <Card className="mx-auto max-w-lg">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <span
-              className="flex size-12 items-center justify-center rounded-full bg-success-100 text-success-700"
-              aria-hidden="true"
-            >
-              <CheckCircle2 className="size-6" />
-            </span>
-            <h1 className="text-h2 text-neutral-900">Self-review submitted!</h1>
-            <p className="max-w-sm text-body text-neutral-500">
-              You scored yourself {total} out of {MAX_SCORE} on “{prompt.title}”. AI feedback
-              isn't connected yet — check back soon.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-              <Button as={Link} to="/dashboard">
-                Back to Dashboard
-              </Button>
-              <Button as={Link} to="/progress" variant="secondary">
-                View Progress
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       </PageShell>
     );
   }

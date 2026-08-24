@@ -8,6 +8,7 @@ import DashboardPage from "./pages/DashboardPage";
 import PromptBankPage from "./pages/PromptBankPage";
 import PracticePage from "./pages/PracticePage";
 import SelfReviewPage from "./pages/SelfReviewPage";
+import AiFeedbackPage from "./pages/AiFeedbackPage";
 import ProgressPage from "./pages/ProgressPage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/prompts" element={<PromptBankPage />} />
           <Route path="/practice" element={<PracticePage />} />
           <Route path="/practice/review" element={<SelfReviewPage />} />
+          <Route path="/practice/feedback" element={<AiFeedbackPage />} />
           <Route path="/progress" element={<ProgressPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
