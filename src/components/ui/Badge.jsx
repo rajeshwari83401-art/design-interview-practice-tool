@@ -1,0 +1,76 @@
+import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { cn } from "../../lib/utils";
+
+/**
+ * Badge — small pill for status/category labels.
+ *
+ * Props:
+ * - tone: "neutral" | "primary" | "success" | "danger" | "warning" (default "neutral")
+ *
+ * Never use color alone to convey meaning — pair every status badge with
+ * text (and, for trend badges, an icon). See TrendBadge below for the
+ * standard +/- change indicator used across stat cards and dashboards.
+ *
+ * Usage:
+ *   <Badge tone="primary">Beginner</Badge>
+ *   <Badge tone="success">Completed</Badge>
+ */
+const TONE_CLASSES = {
+  neutral: "bg-neutral-100 text-neutral-700",
+  primary: "bg-primary-50 text-primary-700",
+  success: "bg-success-100 text-success-700",
+  danger: "bg-danger-100 text-danger-700",
+  warning: "bg-warning-100 text-warning-600",
+};
+
+export function Badge({ tone = "neutral", className, children, ...props }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
+        TONE_CLASSES[tone],
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * TrendBadge — the standard +/- change indicator (e.g. score deltas on a
+ * progress dashboard). Always pairs color with an icon AND a signed
+ * number so the direction reads without relying on color perception.
+ *
+ * Props:
+ * - value: number — e.g. 4 or -2. The sign is derived from this value.
+ * - suffix: string — appended after the number, e.g. "%" or " pts" (default "")
+ */
+export function TrendBadge({ value, suffix = "", className, ...props }) {
+  const direction = value > 0 ? "up" : value < 0 ? "down" : "flat";
+  const Icon = direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : Minus;
+  const tone =
+    direction === "up"
+      ? "bg-success-100 text-success-700"
+      : direction === "down"
+        ? "bg-danger-100 text-danger-700"
+        : "bg-neutral-100 text-neutral-600";
+  const sign = value > 0 ? "+" : "";
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
+        tone,
+        className,
+      )}
+      {...props}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {sign}
+      {value}
+      {suffix}
+    </span>
+  );
+}
