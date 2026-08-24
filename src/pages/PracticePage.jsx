@@ -1,13 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  AlarmClock,
-  ArrowLeft,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  FileQuestion,
-} from "lucide-react";
+import { AlarmClock, ArrowLeft, ChevronDown, Clock, FileQuestion } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import {
   Badge,
@@ -200,7 +193,7 @@ export default function PracticePage() {
   function finalizeSubmit() {
     exportCanvasStub(excalidrawApiRef.current);
     setEarlySubmitOpen(false);
-    setPhase("submitted");
+    navigate(`/practice/review?prompt=${prompt.id}`);
   }
 
   function confirmLeave() {
@@ -208,36 +201,6 @@ export default function PracticePage() {
     const target = pendingNavigation;
     setPendingNavigation(null);
     if (target) navigate(target);
-  }
-
-  if (phase === "submitted") {
-    return (
-      <PageShell>
-        <Card className="mx-auto max-w-lg">
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <span
-              className="flex size-12 items-center justify-center rounded-full bg-success-100 text-success-700"
-              aria-hidden="true"
-            >
-              <CheckCircle2 className="size-6" />
-            </span>
-            <h1 className="text-h2 text-neutral-900">Attempt submitted!</h1>
-            <p className="max-w-sm text-body text-neutral-500">
-              Your {selectedDuration}-minute session on “{prompt.title}” has been recorded.
-              Self-review and AI feedback aren't connected yet — check back soon.
-            </p>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-              <Button as={Link} to="/dashboard">
-                Back to Dashboard
-              </Button>
-              <Button as={Link} to="/prompts" variant="secondary">
-                Browse More Prompts
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </PageShell>
-    );
   }
 
   if (phase === "setup") {
@@ -289,7 +252,7 @@ export default function PracticePage() {
                       />
                       <label
                         htmlFor={id}
-                        className="inline-flex cursor-pointer items-center rounded-full border border-neutral-200 px-5 py-2 text-body font-semibold text-neutral-700 transition-colors peer-checked:border-neutral-900 peer-checked:bg-neutral-900 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-600 hover:bg-neutral-50"
+                        className="inline-flex cursor-pointer items-center rounded-full border border-neutral-200 px-5 py-2 text-body font-semibold text-neutral-700 transition-colors peer-checked:border-neutral-900 peer-checked:bg-neutral-900! peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-600 hover:bg-neutral-50"
                       >
                         {minutes} min
                       </label>
