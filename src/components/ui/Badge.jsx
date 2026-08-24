@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, SignalLow, SignalMedium, SignalHigh } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 /**
@@ -80,6 +80,42 @@ export function TrendBadge({ value, suffix = "", subtle = false, className, ...p
       {sign}
       {value}
       {suffix}
+    </span>
+  );
+}
+
+const DIFFICULTY_CONFIG = {
+  Beginner: { tone: "bg-success-100 text-success-700", Icon: SignalLow },
+  Intermediate: { tone: "bg-warning-100 text-warning-600", Icon: SignalMedium },
+  Advanced: { tone: "bg-danger-100 text-danger-700", Icon: SignalHigh },
+};
+
+/**
+ * DifficultyBadge — the standard difficulty indicator for a prompt
+ * (Beginner / Intermediate / Advanced). Pairs color with both a signal-
+ * strength icon and the level's name, so difficulty never depends on
+ * color perception alone.
+ *
+ * Props:
+ * - level: "Beginner" | "Intermediate" | "Advanced"
+ *
+ * Usage:
+ *   <DifficultyBadge level="Intermediate" />
+ */
+export function DifficultyBadge({ level, className, ...props }) {
+  const { tone, Icon } = DIFFICULTY_CONFIG[level] ?? DIFFICULTY_CONFIG.Beginner;
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold",
+        tone,
+        className,
+      )}
+      {...props}
+    >
+      <Icon className="size-3.5" aria-hidden="true" />
+      {level}
     </span>
   );
 }

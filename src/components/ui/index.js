@@ -1,6 +1,6 @@
 export { Button } from "./Button";
 export { Card, CardHeader, CardTitle, CardSubtitle, CardContent, CardFooter } from "./Card";
-export { Badge, TrendBadge } from "./Badge";
+export { Badge, TrendBadge, DifficultyBadge } from "./Badge";
 export { StatCard } from "./StatCard";
 export { Tabs, TabPanel } from "./Tabs";
 export { Modal } from "./Modal";
