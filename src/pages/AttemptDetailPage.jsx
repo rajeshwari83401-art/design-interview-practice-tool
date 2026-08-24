@@ -1,18 +1,92 @@
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, FileQuestion } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, FileQuestion, Sparkles } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
-import { Card, CardContent, Badge, Button, EmptyState } from "../components/ui";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+  DifficultyBadge,
+  Button,
+  EmptyState,
+  CriterionComparisonCard,
+  ScoreTotal,
+} from "../components/ui";
 import { mockAttempts } from "../data/mock/attempts";
+import { mockPrompts } from "../data/mock/prompts";
+import { RUBRIC_CRITERIA } from "../data/rubric";
+import { mockAiFeedback } from "../data/mock/aiFeedback";
+
+const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
+
+/** How much each criterion's 1-5 rating varies from the attempt's overall
+ * percentage-based score, so a derived breakdown doesn't show five
+ * identical numbers. Self and AI use different patterns — otherwise,
+ * whenever the two percentages happen to round to the same base value
+ * (common, since both fall in the same 20-point bucket), every criterion
+ * would show an identical Self/AI pair, which reads like a bug rather
+ * than an independent comparison. */
+const SELF_VARIATION_PATTERN = [0, -1, 1, 0, -1];
+const AI_VARIATION_PATTERN = [1, 0, 1, -1, 0];
+
+function deriveCriterionRatings(percentScore, variationPattern) {
+  const base = Math.max(1, Math.min(5, Math.round(percentScore / 20)));
+  const ratings = {};
+  RUBRIC_CRITERIA.forEach((criterion, index) => {
+    const value = base + variationPattern[index % variationPattern.length];
+    ratings[criterion.id] = Math.max(1, Math.min(5, value));
+  });
+  return ratings;
+}
+
+const CANVAS_SNAPSHOT_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+  <rect width="480" height="300" fill="#ffffff"/>
+  <rect x="1" y="1" width="478" height="298" fill="none" stroke="#E1E1EA" stroke-width="2"/>
+  <rect x="24" y="24" width="432" height="36" rx="6" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <circle cx="44" cy="42" r="6" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <rect x="64" y="36" width="120" height="12" rx="2" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <rect x="24" y="76" width="100" height="200" rx="6" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <rect x="40" y="96" width="68" height="10" rx="2" fill="#E1E1EA"/>
+  <rect x="40" y="116" width="68" height="10" rx="2" fill="#E1E1EA"/>
+  <rect x="40" y="136" width="68" height="10" rx="2" fill="#E1E1EA"/>
+  <rect x="140" y="76" width="316" height="90" rx="6" fill="none" stroke="#5B4FE8" stroke-width="2.5"/>
+  <rect x="160" y="96" width="140" height="14" rx="2" fill="#5B4FE8" fill-opacity="0.15"/>
+  <rect x="160" y="120" width="220" height="10" rx="2" fill="#E1E1EA"/>
+  <rect x="160" y="138" width="180" height="10" rx="2" fill="#E1E1EA"/>
+  <rect x="140" y="182" width="150" height="94" rx="6" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <rect x="306" y="182" width="150" height="94" rx="6" fill="none" stroke="#A3A3B5" stroke-width="2"/>
+  <path d="M320 300 q40 -60 60 -10" fill="none" stroke="#5B4FE8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M410 210 l14 -10 l-4 16 z" fill="#5B4FE8"/>
+</svg>
+`.trim();
+
+const CANVAS_SNAPSHOT_SRC = `data:image/svg+xml,${encodeURIComponent(CANVAS_SNAPSHOT_SVG)}`;
 
 /**
- * AttemptDetailPage — a read-only look at one past attempt, linked from
- * the Dashboard and Progress history tables. Historical attempts only
- * carry an overall self-score/AI-score in the mock data (not a
- * per-criterion breakdown), so this stays a summary view for now.
+ * AttemptDetailPage — a read-only combined view of one past attempt:
+ * the original prompt, the canvas snapshot, notes, and both self-review
+ * and AI-feedback scores, using the same score-display components as
+ * the Self-Review and AI Feedback screens for consistency. Reachable
+ * from the Dashboard's and Progress's history tables.
  */
 export default function AttemptDetailPage() {
   const { attemptId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const attempt = mockAttempts.find((item) => item.id === attemptId);
+
+  function handleBack() {
+    // location.key is "default" when there's no in-app history to return
+    // to (e.g. a direct link or a page refresh) — fall back to Progress
+    // instead of navigating away from the app entirely.
+    if (location.key !== "default") {
+      navigate(-1);
+    } else {
+      navigate("/progress");
+    }
+  }
 
   if (!attempt) {
     return (
@@ -32,41 +106,97 @@ export default function AttemptDetailPage() {
     );
   }
 
+  const linkedPrompt = attempt.promptId
+    ? mockPrompts.find((item) => item.id === attempt.promptId)
+    : null;
+
+  const selfRatings = deriveCriterionRatings(attempt.selfScore, SELF_VARIATION_PATTERN);
+  const aiRatings = deriveCriterionRatings(attempt.aiScore, AI_VARIATION_PATTERN);
+  const selfTotal = RUBRIC_CRITERIA.reduce((sum, c) => sum + selfRatings[c.id], 0);
+  const aiTotal = RUBRIC_CRITERIA.reduce((sum, c) => sum + aiRatings[c.id], 0);
+
   return (
     <PageShell>
-      <Link
-        to="/progress"
-        className="inline-flex w-fit items-center gap-1.5 text-small font-semibold text-neutral-500 hover:text-neutral-900"
+      <button
+        type="button"
+        onClick={handleBack}
+        className="inline-flex w-fit items-center gap-1.5 rounded-sm text-small font-semibold text-neutral-500 hover:text-neutral-900"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to Progress
-      </Link>
+        Back
+      </button>
 
       <PageHeader title={attempt.promptTitle} subtitle={`Attempt from ${attempt.date}`} />
 
       <Card>
-        <CardContent className="flex flex-col gap-6">
+        <CardHeader>
+          <CardTitle>Original Prompt</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge>{attempt.category}</Badge>
+            {linkedPrompt && <DifficultyBadge level={linkedPrompt.difficulty} />}
           </div>
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
-              <p className="text-small font-medium text-neutral-500">Self-Score</p>
-              <p className="text-h1 text-neutral-900">{attempt.selfScore}%</p>
-            </div>
-            <div>
-              <p className="text-small font-medium text-neutral-500">AI Score</p>
-              <p className="text-h1 text-neutral-900">{attempt.aiScore}%</p>
-            </div>
-          </div>
-
-          <p className="text-body text-neutral-500">
-            A per-criterion rubric breakdown isn't available for past attempts yet — that level
-            of detail is saved for attempts scored after AI feedback is fully wired up.
+          <p className="text-body text-neutral-700">
+            {linkedPrompt
+              ? linkedPrompt.description
+              : "This attempt's original prompt is no longer in the Prompt Bank, so its full brief isn't available — the title and category above are all that were saved."}
           </p>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Canvas Snapshot</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          <img
+            src={CANVAS_SNAPSHOT_SRC}
+            alt={`Whiteboard sketch of the design solution for "${attempt.promptTitle}"`}
+            className="w-full rounded-lg border border-neutral-200"
+          />
+          <p className="text-caption text-neutral-400">
+            Placeholder — real canvas snapshots will appear here once export is wired up.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Notes</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-body whitespace-pre-wrap text-neutral-700">
+            {attempt.notes || "No notes were added for this attempt."}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card variant="gradient">
+        <CardContent className="flex flex-col gap-5">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-caption font-semibold text-white">
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            AI Summary
+          </span>
+          <p className="max-w-2xl text-body-lg text-white">{mockAiFeedback.summary}</p>
+          <div className="flex flex-wrap gap-8 border-t border-white/15 pt-5">
+            <ScoreTotal label="Self-Review" value={selfTotal} max={MAX_SCORE} />
+            <ScoreTotal label="AI Score" value={aiTotal} max={MAX_SCORE} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex flex-col gap-4">
+        {RUBRIC_CRITERIA.map((criterion) => (
+          <CriterionComparisonCard
+            key={criterion.id}
+            criterion={criterion}
+            selfScore={selfRatings[criterion.id]}
+            aiScore={aiRatings[criterion.id]}
+            justification={mockAiFeedback.criteria[criterion.id]?.justification}
+          />
+        ))}
+      </div>
     </PageShell>
   );
 }

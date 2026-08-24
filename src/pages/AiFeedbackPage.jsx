@@ -9,11 +9,12 @@ import {
   EmptyState,
   Skeleton,
   LoadingIndicator,
+  CriterionComparisonCard,
+  ScoreTotal,
 } from "../components/ui";
 import { mockPrompts } from "../data/mock/prompts";
-import { RUBRIC_CRITERIA, RATING_SCALE_LABELS } from "../data/rubric";
+import { RUBRIC_CRITERIA } from "../data/rubric";
 import { requestAiFeedback } from "../data/mock/aiFeedback";
-import { cn } from "../lib/utils";
 
 const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
 
@@ -126,8 +127,8 @@ export default function AiFeedbackPage() {
               </span>
               <p className="max-w-2xl text-body-lg text-white">{feedback.summary}</p>
               <div className="flex flex-wrap gap-8 border-t border-white/15 pt-5">
-                <ScoreTotal label="Your Self-Review" value={selfTotal} />
-                <ScoreTotal label="AI Score" value={aiTotal} />
+                <ScoreTotal label="Your Self-Review" value={selfTotal} max={MAX_SCORE} />
+                <ScoreTotal label="AI Score" value={aiTotal} max={MAX_SCORE} />
               </div>
             </CardContent>
           </Card>
@@ -155,69 +156,6 @@ export default function AiFeedbackPage() {
         </>
       )}
     </PageShell>
-  );
-}
-
-function ScoreTotal({ label, value }) {
-  return (
-    <div>
-      <p className="text-small text-white/70">{label}</p>
-      <p className="text-h2 text-white">
-        {value}
-        <span className="text-body-lg text-white/70"> / {MAX_SCORE}</span>
-      </p>
-    </div>
-  );
-}
-
-function CriterionComparisonCard({ criterion, selfScore, aiScore, justification }) {
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-4">
-        <div>
-          <h3 className="text-h3 text-neutral-900">{criterion.name}</h3>
-          <p className="mt-1 text-body text-neutral-500">{criterion.question}</p>
-        </div>
-        <div className="flex flex-col gap-5 sm:flex-row sm:gap-10">
-          <ScorePills label="Self" value={selfScore} tone="neutral" />
-          <ScorePills label="AI" value={aiScore} tone="primary" />
-        </div>
-        <div className="flex items-start gap-2 rounded-lg bg-primary-50 p-3">
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary-600" aria-hidden="true" />
-          <p className="text-small text-primary-900">{justification}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Read-only 1-5 score display — same shape/size as the Self-Review
- * screen's rating pills, so the comparison reads clearly at a glance. */
-function ScorePills({ label, value, tone }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-small font-semibold text-neutral-500">{label}</span>
-      <div className="flex items-center gap-1.5" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((option) => (
-          <span
-            key={option}
-            className={cn(
-              "flex size-9 items-center justify-center rounded-full border text-small font-semibold",
-              option === value
-                ? tone === "primary"
-                  ? "border-primary-600 bg-primary-600 text-white"
-                  : "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-200 text-neutral-400",
-            )}
-          >
-            {option}
-          </span>
-        ))}
-      </div>
-      <span className="text-small font-medium text-neutral-700">
-        {value} · {RATING_SCALE_LABELS[value]}
-      </span>
-    </div>
   );
 }
 
