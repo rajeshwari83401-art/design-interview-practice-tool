@@ -174,7 +174,7 @@ function RecentAttemptsCard({ attempts }) {
                 <td className="py-3 pr-4 text-small text-neutral-700">{attempt.aiScore}%</td>
                 <td className="py-3 text-right whitespace-nowrap">
                   <Link
-                    to="/progress"
+                    to={`/progress/${attempt.id}`}
                     className="text-small font-semibold text-primary-600 hover:underline"
                   >
                     View<span className="sr-only"> details for {attempt.promptTitle}</span>

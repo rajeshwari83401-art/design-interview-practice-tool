@@ -10,6 +10,7 @@ import PracticePage from "./pages/PracticePage";
 import SelfReviewPage from "./pages/SelfReviewPage";
 import AiFeedbackPage from "./pages/AiFeedbackPage";
 import ProgressPage from "./pages/ProgressPage";
+import AttemptDetailPage from "./pages/AttemptDetailPage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/practice/review" element={<SelfReviewPage />} />
           <Route path="/practice/feedback" element={<AiFeedbackPage />} />
           <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/progress/:attemptId" element={<AttemptDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/preview" element={<ComponentPreview />} />
