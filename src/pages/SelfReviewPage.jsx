@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import { Card, CardContent, Button, EmptyState } from "../components/ui";
-import { mockPrompts } from "../data/mock/prompts";
+import { getPromptById } from "../data/mock";
 import { RUBRIC_CRITERIA, RATING_SCALE_LABELS } from "../data/rubric";
 
 const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
@@ -17,7 +17,7 @@ const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
 export default function SelfReviewPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const prompt = mockPrompts.find((item) => item.id === searchParams.get("prompt"));
+  const prompt = getPromptById(searchParams.get("prompt"));
 
   const [ratings, setRatings] = useState({});
 

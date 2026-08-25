@@ -21,9 +21,16 @@ import {
   EmptyState,
 } from "../components/ui";
 import { TrendLineChart, BarChart } from "../components/charts";
-import { mockUser } from "../data/mock/user";
-import { mockAttempts } from "../data/mock/attempts";
+import { mockUser, getAttemptsForUser, getSelfScoreForAttempt } from "../data/mock";
+import { scorePercent } from "../data/rubric";
+import { formatShortDate } from "../lib/utils";
 import { mockRubricScores } from "../data/mock/scores";
+
+const previewAttempts = getAttemptsForUser(mockUser.id);
+const previewSelfScores = previewAttempts.map((attempt) => scorePercent(getSelfScoreForAttempt(attempt.id).scores));
+const previewAverageScore = Math.round(
+  previewSelfScores.reduce((sum, value) => sum + value, 0) / previewSelfScores.length,
+);
 
 /**
  * ComponentPreview — a temporary showcase page proving the design system
@@ -77,14 +84,14 @@ export default function ComponentPreview() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Average Score"
-          value={`${mockUser.averageScore}%`}
+          value={`${previewAverageScore}%`}
           delta={4}
           deltaSuffix="%"
           icon={<Award className="size-4" aria-hidden="true" />}
         />
         <StatCard
           label="Attempts Completed"
-          value={mockUser.attemptsCompleted}
+          value={previewAttempts.length}
           delta={2}
           icon={<Flame className="size-4" aria-hidden="true" />}
         />
@@ -115,8 +122,8 @@ export default function ComponentPreview() {
           />
           <TabPanel value="overview" active={tab} groupId="progress">
             <TrendLineChart
-              ariaLabel={`Rubric score by attempt across the last ${mockAttempts.length} attempts, trending from ${mockAttempts[0].score} to ${mockAttempts[mockAttempts.length - 1].score}`}
-              data={mockAttempts.map((a) => ({ label: a.date, value: a.score }))}
+              ariaLabel={`Rubric score by attempt across the last ${previewAttempts.length} attempts, trending from ${previewSelfScores[0]} to ${previewSelfScores[previewSelfScores.length - 1]}`}
+              data={previewAttempts.map((a, i) => ({ label: formatShortDate(a.timestamp), value: previewSelfScores[i] }))}
               valueSuffix="%"
             />
           </TabPanel>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, FileQuestion, Sparkles } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
@@ -13,34 +14,17 @@ import {
   CriterionComparisonCard,
   ScoreTotal,
 } from "../components/ui";
-import { mockAttempts } from "../data/mock/attempts";
-import { mockPrompts } from "../data/mock/prompts";
-import { RUBRIC_CRITERIA } from "../data/rubric";
-import { mockAiFeedback } from "../data/mock/aiFeedback";
+import {
+  getAttemptById,
+  getPromptById,
+  getSelfScoreForAttempt,
+  getAiFeedbackForAttempt,
+  CATEGORY_LABELS,
+} from "../data/mock";
+import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
+import { formatShortDate } from "../lib/utils";
 
-const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
-
-/** How much each criterion's 1-5 rating varies from the attempt's overall
- * percentage-based score, so a derived breakdown doesn't show five
- * identical numbers. Self and AI use different patterns — otherwise,
- * whenever the two percentages happen to round to the same base value
- * (common, since both fall in the same 20-point bucket), every criterion
- * would show an identical Self/AI pair, which reads like a bug rather
- * than an independent comparison. */
-const SELF_VARIATION_PATTERN = [0, -1, 1, 0, -1];
-const AI_VARIATION_PATTERN = [1, 0, 1, -1, 0];
-
-function deriveCriterionRatings(percentScore, variationPattern) {
-  const base = Math.max(1, Math.min(5, Math.round(percentScore / 20)));
-  const ratings = {};
-  RUBRIC_CRITERIA.forEach((criterion, index) => {
-    const value = base + variationPattern[index % variationPattern.length];
-    ratings[criterion.id] = Math.max(1, Math.min(5, value));
-  });
-  return ratings;
-}
-
-const CANVAS_SNAPSHOT_SVG = `
+const PLACEHOLDER_CANVAS_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
   <rect width="480" height="300" fill="#ffffff"/>
   <rect x="1" y="1" width="478" height="298" fill="none" stroke="#E1E1EA" stroke-width="2"/>
@@ -62,7 +46,7 @@ const CANVAS_SNAPSHOT_SVG = `
 </svg>
 `.trim();
 
-const CANVAS_SNAPSHOT_SRC = `data:image/svg+xml,${encodeURIComponent(CANVAS_SNAPSHOT_SVG)}`;
+const PLACEHOLDER_CANVAS_SRC = `data:image/svg+xml,${encodeURIComponent(PLACEHOLDER_CANVAS_SVG)}`;
 
 /**
  * AttemptDetailPage — a read-only combined view of one past attempt:
@@ -75,7 +59,9 @@ export default function AttemptDetailPage() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const attempt = mockAttempts.find((item) => item.id === attemptId);
+  const [canvasLoadFailed, setCanvasLoadFailed] = useState(false);
+
+  const attempt = getAttemptById(attemptId);
 
   function handleBack() {
     // location.key is "default" when there's no in-app history to return
@@ -107,14 +93,11 @@ export default function AttemptDetailPage() {
     );
   }
 
-  const linkedPrompt = attempt.promptId
-    ? mockPrompts.find((item) => item.id === attempt.promptId)
-    : null;
-
-  const selfRatings = deriveCriterionRatings(attempt.selfScore, SELF_VARIATION_PATTERN);
-  const aiRatings = deriveCriterionRatings(attempt.aiScore, AI_VARIATION_PATTERN);
-  const selfTotal = RUBRIC_CRITERIA.reduce((sum, c) => sum + selfRatings[c.id], 0);
-  const aiTotal = RUBRIC_CRITERIA.reduce((sum, c) => sum + aiRatings[c.id], 0);
+  const prompt = getPromptById(attempt.promptId);
+  const selfScore = getSelfScoreForAttempt(attempt.id);
+  const aiFeedback = getAiFeedbackForAttempt(attempt.id);
+  const selfTotal = selfScore ? scoreTotal(selfScore.scores) : 0;
+  const aiTotal = aiFeedback ? scoreTotal(aiFeedback.scores) : 0;
 
   return (
     <PageShell>
@@ -127,22 +110,30 @@ export default function AttemptDetailPage() {
         Back
       </button>
 
-      <PageHeader title={attempt.promptTitle} subtitle={`Attempt from ${attempt.date}`} />
+      <PageHeader
+        title={prompt?.title ?? "Untitled attempt"}
+        subtitle={`Attempt from ${formatShortDate(attempt.timestamp)}`}
+      />
 
       <Card>
         <CardHeader>
           <CardTitle>Original Prompt</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge>{attempt.category}</Badge>
-            {linkedPrompt && <DifficultyBadge level={linkedPrompt.difficulty} />}
-          </div>
-          <p className="text-body text-neutral-700">
-            {linkedPrompt
-              ? linkedPrompt.description
-              : "This attempt's original prompt is no longer in the Prompt Bank, so its full brief isn't available — the title and category above are all that were saved."}
-          </p>
+          {prompt ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{CATEGORY_LABELS[prompt.category]}</Badge>
+                <DifficultyBadge level={prompt.difficulty} />
+              </div>
+              <p className="text-body text-neutral-700">{prompt.description}</p>
+            </>
+          ) : (
+            <p className="text-body text-neutral-700">
+              This attempt's original prompt is no longer in the Prompt Bank, so its full brief
+              isn't available.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -152,8 +143,9 @@ export default function AttemptDetailPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           <img
-            src={CANVAS_SNAPSHOT_SRC}
-            alt={`Whiteboard sketch of the design solution for "${attempt.promptTitle}"`}
+            src={canvasLoadFailed ? PLACEHOLDER_CANVAS_SRC : attempt.canvasSnapshotUrl}
+            onError={() => setCanvasLoadFailed(true)}
+            alt={`Whiteboard sketch of the design solution for "${prompt?.title ?? "this attempt"}"`}
             className="w-full rounded-lg border border-neutral-200"
           />
           <p className="text-caption text-neutral-500">
@@ -168,36 +160,40 @@ export default function AttemptDetailPage() {
         </CardHeader>
         <CardContent>
           <p className="text-body whitespace-pre-wrap text-neutral-700">
-            {attempt.notes || "No notes were added for this attempt."}
+            {attempt.notesText || "No notes were added for this attempt."}
           </p>
         </CardContent>
       </Card>
 
-      <Card variant="gradient">
-        <CardContent className="flex flex-col gap-5">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-caption font-semibold text-white">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            AI Summary
-          </span>
-          <p className="max-w-2xl text-body-lg text-white">{mockAiFeedback.summary}</p>
-          <div className="flex flex-wrap gap-8 border-t border-white/15 pt-5">
-            <ScoreTotal label="Self-Review" value={selfTotal} max={MAX_SCORE} />
-            <ScoreTotal label="AI Score" value={aiTotal} max={MAX_SCORE} />
-          </div>
-        </CardContent>
-      </Card>
+      {aiFeedback && (
+        <Card variant="gradient">
+          <CardContent className="flex flex-col gap-5">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-caption font-semibold text-white">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              AI Summary
+            </span>
+            <p className="max-w-2xl text-body-lg text-white">{aiFeedback.overallSummary}</p>
+            <div className="flex flex-wrap gap-8 border-t border-white/15 pt-5">
+              <ScoreTotal label="Self-Review" value={selfTotal} max={MAX_SCORE} />
+              <ScoreTotal label="AI Score" value={aiTotal} max={MAX_SCORE} />
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
-      <div className="flex flex-col gap-4">
-        {RUBRIC_CRITERIA.map((criterion) => (
-          <CriterionComparisonCard
-            key={criterion.id}
-            criterion={criterion}
-            selfScore={selfRatings[criterion.id]}
-            aiScore={aiRatings[criterion.id]}
-            justification={mockAiFeedback.criteria[criterion.id]?.justification}
-          />
-        ))}
-      </div>
+      {selfScore && aiFeedback && (
+        <div className="flex flex-col gap-4">
+          {RUBRIC_CRITERIA.map((criterion) => (
+            <CriterionComparisonCard
+              key={criterion.id}
+              criterion={criterion}
+              selfScore={selfScore.scores[criterion.id]}
+              aiScore={aiFeedback.scores[criterion.id]}
+              justification={aiFeedback.justifications[criterion.id]}
+            />
+          ))}
+        </div>
+      )}
     </PageShell>
   );
 }

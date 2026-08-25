@@ -3,6 +3,5 @@ export const mockUser = {
   id: "user_1",
   name: "Alex Rivera",
   email: "alex.rivera@example.com",
-  attemptsCompleted: 12,
-  averageScore: 78,
+  joinedDate: "2026-06-18",
 };

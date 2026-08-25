@@ -1,7 +1,7 @@
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { TopNav } from "./components/layout";
 import { NAV_ITEMS, AUTH_ROUTES } from "./lib/constants";
-import { mockUser } from "./data/mock/user";
+import { mockUser } from "./data/mock";
 import { mockNotifications } from "./data/mock/notifications";
 import ComponentPreview from "./pages/ComponentPreview";
 import DashboardPage from "./pages/DashboardPage";

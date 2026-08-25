@@ -85,25 +85,25 @@ export function TrendBadge({ value, suffix = "", subtle = false, className, ...p
 }
 
 const DIFFICULTY_CONFIG = {
-  Beginner: { tone: "bg-success-100 text-success-700", Icon: SignalLow },
-  Intermediate: { tone: "bg-warning-100 text-warning-600", Icon: SignalMedium },
-  Advanced: { tone: "bg-danger-100 text-danger-700", Icon: SignalHigh },
+  easy: { label: "Easy", tone: "bg-success-100 text-success-700", Icon: SignalLow },
+  medium: { label: "Medium", tone: "bg-warning-100 text-warning-600", Icon: SignalMedium },
+  hard: { label: "Hard", tone: "bg-danger-100 text-danger-700", Icon: SignalHigh },
 };
 
 /**
  * DifficultyBadge — the standard difficulty indicator for a prompt
- * (Beginner / Intermediate / Advanced). Pairs color with both a signal-
- * strength icon and the level's name, so difficulty never depends on
- * color perception alone.
+ * (easy / medium / hard). Pairs color with both a signal-strength icon
+ * and the level's name, so difficulty never depends on color perception
+ * alone.
  *
  * Props:
- * - level: "Beginner" | "Intermediate" | "Advanced"
+ * - level: "easy" | "medium" | "hard"
  *
  * Usage:
- *   <DifficultyBadge level="Intermediate" />
+ *   <DifficultyBadge level="medium" />
  */
 export function DifficultyBadge({ level, className, ...props }) {
-  const { tone, Icon } = DIFFICULTY_CONFIG[level] ?? DIFFICULTY_CONFIG.Beginner;
+  const { label, tone, Icon } = DIFFICULTY_CONFIG[level] ?? DIFFICULTY_CONFIG.easy;
 
   return (
     <span
@@ -115,7 +115,7 @@ export function DifficultyBadge({ level, className, ...props }) {
       {...props}
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      {level}
+      {label}
     </span>
   );
 }

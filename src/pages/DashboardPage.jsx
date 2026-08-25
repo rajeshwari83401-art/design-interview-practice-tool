@@ -14,11 +14,127 @@ import {
   EmptyState,
   Skeleton,
 } from "../components/ui";
-import { mockUser } from "../data/mock/user";
-import { mockAttempts } from "../data/mock/attempts";
-import { mockDashboardStats } from "../data/mock/dashboardStats";
+import {
+  mockUser,
+  getAttemptsForUser,
+  getPromptById,
+  getSelfScoreForAttempt,
+  getAiFeedbackForAttempt,
+  CATEGORY_LABELS,
+  MOCK_NOW,
+} from "../data/mock";
+import { scorePercent } from "../data/rubric";
+import { formatShortDate } from "../lib/utils";
 
 const RECENT_ATTEMPTS_LIMIT = 5;
+
+function monthKey(isoString) {
+  const date = new Date(isoString);
+  return `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
+}
+
+function dayKey(isoString) {
+  return new Date(isoString).toISOString().slice(0, 10);
+}
+
+function selfScorePercent(attempt) {
+  const selfScore = getSelfScoreForAttempt(attempt.id);
+  return selfScore ? scorePercent(selfScore.scores) : 0;
+}
+
+function average(values) {
+  return values.length ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : 0;
+}
+
+/** Distinct prompts attempted within `monthAttempts` that weren't already
+ * attempted at some point in `priorAttempts` — "new prompts completed"
+ * rather than a raw attempt count, so re-attempting the same prompt
+ * doesn't inflate this stat. */
+function distinctNewPromptCount(monthAttempts, priorAttempts) {
+  const priorPromptIds = new Set(priorAttempts.map((a) => a.promptId));
+  const seen = new Set();
+  for (const attempt of monthAttempts) {
+    if (!priorPromptIds.has(attempt.promptId)) seen.add(attempt.promptId);
+  }
+  return seen.size;
+}
+
+/** Consecutive calendar days with at least one attempt, counting back
+ * from the most recent attempt on or before `asOfDate`. */
+function currentStreakAsOf(attempts, asOfDate) {
+  const days = new Set(
+    attempts.filter((a) => new Date(a.timestamp) <= asOfDate).map((a) => dayKey(a.timestamp)),
+  );
+  if (days.size === 0) return 0;
+  const mostRecentDay = [...days].sort().at(-1);
+  let streak = 0;
+  const cursor = new Date(`${mostRecentDay}T00:00:00Z`);
+  while (days.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return streak;
+}
+
+/**
+ * Computes the four Dashboard stat cards from the mock attempts/scores
+ * directly, the same way this would eventually be computed from real
+ * Firestore data — nothing here is pre-baked. Every "this month / last
+ * month" comparison anchors to MOCK_NOW rather than the real current
+ * date, since there's no backend yet to represent "today" otherwise.
+ */
+function computeDashboardStats(attempts) {
+  const now = new Date(MOCK_NOW);
+  const thisMonthKey = monthKey(MOCK_NOW);
+  const lastMonth = new Date(now);
+  lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+  const lastMonthKey = monthKey(lastMonth.toISOString());
+
+  const thisMonthAttempts = attempts.filter((a) => monthKey(a.timestamp) === thisMonthKey);
+  const lastMonthAttempts = attempts.filter((a) => monthKey(a.timestamp) === lastMonthKey);
+  const attemptsBeforeThisMonth = attempts.filter((a) => monthKey(a.timestamp) !== thisMonthKey);
+  const attemptsBeforeLastMonth = attempts.filter(
+    (a) => monthKey(a.timestamp) !== thisMonthKey && monthKey(a.timestamp) !== lastMonthKey,
+  );
+
+  const avgThisMonth = average(thisMonthAttempts.map(selfScorePercent));
+  const avgLastMonth = average(lastMonthAttempts.map(selfScorePercent));
+
+  const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const currentStreak = currentStreakAsOf(attempts, now);
+  const streakOneWeekAgo = currentStreakAsOf(attempts, oneWeekAgo);
+
+  const promptsThisMonth = distinctNewPromptCount(thisMonthAttempts, attemptsBeforeThisMonth);
+  const promptsLastMonth = distinctNewPromptCount(lastMonthAttempts, attemptsBeforeLastMonth);
+
+  return {
+    attemptsThisMonth: {
+      label: "Attempts This Month",
+      value: thisMonthAttempts.length,
+      delta: thisMonthAttempts.length - lastMonthAttempts.length,
+      comparisonLabel: "vs last month",
+    },
+    averageScore: {
+      label: "Average Score",
+      value: `${avgThisMonth}%`,
+      delta: avgThisMonth - avgLastMonth,
+      deltaSuffix: "%",
+      comparisonLabel: "vs last month",
+    },
+    currentStreak: {
+      label: "Current Streak",
+      value: `${currentStreak} day${currentStreak === 1 ? "" : "s"}`,
+      delta: currentStreak - streakOneWeekAgo,
+      comparisonLabel: "vs last week",
+    },
+    promptsCompleted: {
+      label: "New Prompts This Month",
+      value: promptsThisMonth,
+      delta: promptsThisMonth - promptsLastMonth,
+      comparisonLabel: "vs last month",
+    },
+  };
+}
 
 /**
  * DashboardPage — the landing screen after login. Simulates a brief data
@@ -34,9 +150,10 @@ export default function DashboardPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const attempts = mockAttempts;
+  const attempts = getAttemptsForUser(mockUser.id);
   const isEmpty = attempts.length === 0;
   const recentAttempts = [...attempts].reverse().slice(0, RECENT_ATTEMPTS_LIMIT);
+  const stats = isEmpty ? null : computeDashboardStats(attempts);
   const firstName = mockUser.name.split(" ")[0];
 
   return (
@@ -71,22 +188,22 @@ export default function DashboardPage() {
               to="/progress"
               variant="gradient"
               icon={<CalendarCheck className="size-4" aria-hidden="true" />}
-              {...mockDashboardStats.attemptsThisMonth}
+              {...stats.attemptsThisMonth}
             />
             <StatCard
               to="/progress"
               icon={<Award className="size-4" aria-hidden="true" />}
-              {...mockDashboardStats.averageScore}
+              {...stats.averageScore}
             />
             <StatCard
               to="/progress"
               icon={<Flame className="size-4" aria-hidden="true" />}
-              {...mockDashboardStats.currentStreak}
+              {...stats.currentStreak}
             />
             <StatCard
               to="/progress"
               icon={<ListChecks className="size-4" aria-hidden="true" />}
-              {...mockDashboardStats.promptsCompleted}
+              {...stats.promptsCompleted}
             />
           </div>
 
@@ -129,11 +246,25 @@ function DashboardSkeleton() {
 }
 
 function RecentAttemptsCard({ attempts }) {
+  const rows = attempts.map((attempt) => {
+    const prompt = getPromptById(attempt.promptId);
+    const selfScore = getSelfScoreForAttempt(attempt.id);
+    const aiFeedback = getAiFeedbackForAttempt(attempt.id);
+    return {
+      id: attempt.id,
+      promptTitle: prompt?.title ?? "Untitled prompt",
+      category: prompt?.category ?? "web",
+      date: formatShortDate(attempt.timestamp),
+      selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
+      aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
+    };
+  });
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Recent Attempts</CardTitle>
-        <CardSubtitle>Your last {attempts.length} timed sessions</CardSubtitle>
+        <CardSubtitle>Your last {rows.length} timed sessions</CardSubtitle>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-left">
@@ -160,25 +291,25 @@ function RecentAttemptsCard({ attempts }) {
             </tr>
           </thead>
           <tbody>
-            {attempts.map((attempt) => (
-              <tr key={attempt.id} className="border-b border-neutral-50 last:border-0">
+            {rows.map((row) => (
+              <tr key={row.id} className="border-b border-neutral-50 last:border-0">
                 <td className="py-3 pr-4 text-small font-medium text-neutral-900">
-                  {attempt.promptTitle}
+                  {row.promptTitle}
                 </td>
                 <td className="py-3 pr-4">
-                  <Badge>{attempt.category}</Badge>
+                  <Badge>{CATEGORY_LABELS[row.category] ?? row.category}</Badge>
                 </td>
                 <td className="py-3 pr-4 text-small whitespace-nowrap text-neutral-500">
-                  {attempt.date}
+                  {row.date}
                 </td>
-                <td className="py-3 pr-4 text-small text-neutral-700">{attempt.selfScore}%</td>
-                <td className="py-3 pr-4 text-small text-neutral-700">{attempt.aiScore}%</td>
+                <td className="py-3 pr-4 text-small text-neutral-700">{row.selfScorePercent}%</td>
+                <td className="py-3 pr-4 text-small text-neutral-700">{row.aiScorePercent}%</td>
                 <td className="py-3 text-right whitespace-nowrap">
                   <Link
-                    to={`/progress/${attempt.id}`}
+                    to={`/progress/${row.id}`}
                     className="text-small font-semibold text-primary-600 hover:underline"
                   >
-                    View<span className="sr-only"> details for {attempt.promptTitle}</span>
+                    View<span className="sr-only"> details for {row.promptTitle}</span>
                   </Link>
                 </td>
               </tr>

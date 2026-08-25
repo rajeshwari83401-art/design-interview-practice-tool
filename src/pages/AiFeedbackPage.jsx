@@ -12,11 +12,8 @@ import {
   CriterionComparisonCard,
   ScoreTotal,
 } from "../components/ui";
-import { mockPrompts } from "../data/mock/prompts";
-import { RUBRIC_CRITERIA } from "../data/rubric";
-import { requestAiFeedback } from "../data/mock/aiFeedback";
-
-const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
+import { getPromptById, requestAiFeedback } from "../data/mock";
+import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
 
 /**
  * AiFeedbackPage — shown after a self-review is submitted, once both the
@@ -27,7 +24,7 @@ const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
 export default function AiFeedbackPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const prompt = mockPrompts.find((item) => item.id === searchParams.get("prompt"));
+  const prompt = getPromptById(searchParams.get("prompt"));
   const selfRatings = location.state?.ratings;
 
   const [status, setStatus] = useState("loading"); // "loading" | "error" | "ready"
@@ -38,7 +35,7 @@ export default function AiFeedbackPage() {
     if (!prompt || !selfRatings) return;
     let cancelled = false;
 
-    requestAiFeedback()
+    requestAiFeedback(selfRatings)
       .then((data) => {
         if (cancelled) return;
         setFeedback(data);
@@ -76,13 +73,8 @@ export default function AiFeedbackPage() {
     );
   }
 
-  const selfTotal = RUBRIC_CRITERIA.reduce(
-    (sum, criterion) => sum + (selfRatings[criterion.id] || 0),
-    0,
-  );
-  const aiTotal = feedback
-    ? RUBRIC_CRITERIA.reduce((sum, criterion) => sum + (feedback.criteria[criterion.id]?.score || 0), 0)
-    : 0;
+  const selfTotal = scoreTotal(selfRatings);
+  const aiTotal = feedback ? scoreTotal(feedback.scores) : 0;
 
   return (
     <PageShell>
@@ -127,7 +119,7 @@ export default function AiFeedbackPage() {
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 AI Summary
               </span>
-              <p className="max-w-2xl text-body-lg text-white">{feedback.summary}</p>
+              <p className="max-w-2xl text-body-lg text-white">{feedback.overallSummary}</p>
               <div className="flex flex-wrap gap-8 border-t border-white/15 pt-5">
                 <ScoreTotal label="Your Self-Review" value={selfTotal} max={MAX_SCORE} />
                 <ScoreTotal label="AI Score" value={aiTotal} max={MAX_SCORE} />
@@ -141,8 +133,8 @@ export default function AiFeedbackPage() {
                 key={criterion.id}
                 criterion={criterion}
                 selfScore={selfRatings[criterion.id]}
-                aiScore={feedback.criteria[criterion.id]?.score}
-                justification={feedback.criteria[criterion.id]?.justification}
+                aiScore={feedback.scores[criterion.id]}
+                justification={feedback.justifications[criterion.id]}
               />
             ))}
           </div>

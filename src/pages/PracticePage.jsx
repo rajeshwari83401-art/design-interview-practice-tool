@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { AlarmClock, ArrowLeft, ChevronDown, Clock, FileQuestion } from "lucide-react";
+import { AlarmClock, ArrowLeft, ChevronDown, FileQuestion } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import {
   Badge,
@@ -13,7 +13,7 @@ import {
   EmptyState,
   LoadingIndicator,
 } from "../components/ui";
-import { mockPrompts } from "../data/mock/prompts";
+import { getPromptById, CATEGORY_LABELS } from "../data/mock";
 
 const Excalidraw = lazy(async () => {
   const [, mod] = await Promise.all([
@@ -24,12 +24,7 @@ const Excalidraw = lazy(async () => {
 });
 
 const DURATION_OPTIONS = [20, 30, 45];
-
-function nearestDuration(minutes) {
-  return DURATION_OPTIONS.reduce((closest, option) =>
-    Math.abs(option - minutes) < Math.abs(closest - minutes) ? option : closest,
-  );
-}
+const DEFAULT_DURATION = DURATION_OPTIONS[1];
 
 function formatClock(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -81,12 +76,10 @@ export default function PracticePage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const prompt = mockPrompts.find((item) => item.id === searchParams.get("prompt"));
+  const prompt = getPromptById(searchParams.get("prompt"));
 
   const [phase, setPhase] = useState("setup"); // "setup" | "running" | "timeUp" | "submitted"
-  const [selectedDuration, setSelectedDuration] = useState(() =>
-    prompt ? nearestDuration(prompt.durationMinutes) : DURATION_OPTIONS[0],
-  );
+  const [selectedDuration, setSelectedDuration] = useState(DEFAULT_DURATION);
   const [remainingSeconds, setRemainingSeconds] = useState(selectedDuration * 60);
   const [timerAnnouncement, setTimerAnnouncement] = useState("");
   const [promptExpanded, setPromptExpanded] = useState(true);
@@ -223,12 +216,8 @@ export default function PracticePage() {
         <Card>
           <CardContent className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge>{prompt.category}</Badge>
+              <Badge>{CATEGORY_LABELS[prompt.category]}</Badge>
               <DifficultyBadge level={prompt.difficulty} />
-              <span className="flex items-center gap-1.5 text-small text-neutral-500">
-                <Clock className="size-4" aria-hidden="true" />
-                Recommended: {prompt.durationMinutes} min
-              </span>
             </div>
 
             <p className="text-body-lg text-neutral-700">{prompt.description}</p>
@@ -329,7 +318,7 @@ export default function PracticePage() {
         <Card id="prompt-panel">
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge>{prompt.category}</Badge>
+              <Badge>{CATEGORY_LABELS[prompt.category]}</Badge>
               <DifficultyBadge level={prompt.difficulty} />
             </div>
             <p className="text-body text-neutral-700">{prompt.description}</p>

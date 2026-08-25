@@ -12,3 +12,8 @@ export function cn(...inputs) {
 export function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
+
+/** Formats an ISO timestamp as a short display date, e.g. "Jun 25". */
+export function formatShortDate(isoString) {
+  return new Date(isoString).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import {
   Card,
@@ -11,23 +11,22 @@ import {
   Select,
   EmptyState,
 } from "../components/ui";
-import { mockPrompts } from "../data/mock/prompts";
+import {
+  mockPrompts,
+  CATEGORIES,
+  CATEGORY_LABELS,
+  DIFFICULTIES,
+  DIFFICULTY_LABELS,
+} from "../data/mock";
 
 const CATEGORY_OPTIONS = [
   { value: "all", label: "All Categories" },
-  { value: "Mobile", label: "Mobile" },
-  { value: "Web", label: "Web" },
-  { value: "Dashboard", label: "Dashboard" },
-  { value: "Accessibility", label: "Accessibility" },
-  { value: "B2B", label: "B2B" },
-  { value: "B2C", label: "B2C" },
+  ...CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
 ];
 
 const DIFFICULTY_OPTIONS = [
   { value: "all", label: "All Difficulties" },
-  { value: "Beginner", label: "Beginner" },
-  { value: "Intermediate", label: "Intermediate" },
-  { value: "Advanced", label: "Advanced" },
+  ...DIFFICULTIES.map((value) => ({ value, label: DIFFICULTY_LABELS[value] })),
 ];
 
 /**
@@ -113,18 +112,14 @@ function PromptCard({ prompt }) {
     <Card className="flex flex-col">
       <CardContent className="flex flex-1 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge>{prompt.category}</Badge>
+          <Badge>{CATEGORY_LABELS[prompt.category]}</Badge>
           <DifficultyBadge level={prompt.difficulty} />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
           <h2 className="text-h3 text-neutral-900">{prompt.title}</h2>
           <p className="text-body text-neutral-500">{prompt.description}</p>
         </div>
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <span className="flex items-center gap-1.5 text-small text-neutral-500">
-            <Clock className="size-4" aria-hidden="true" />
-            {prompt.durationMinutes} min
-          </span>
+        <div className="flex items-center justify-end gap-3 pt-1">
           <Button as={Link} to={`/practice?prompt=${prompt.id}`} size="sm">
             Start<span className="sr-only"> practicing “{prompt.title}”</span>
           </Button>

@@ -23,22 +23,53 @@ import {
   EmptyState,
 } from "../components/ui";
 import { TrendLineChart, BarChart, ChartDataTable } from "../components/charts";
-import { mockAttempts } from "../data/mock/attempts";
-import { cn } from "../lib/utils";
+import {
+  mockUser,
+  getAttemptsForUser,
+  getPromptById,
+  getSelfScoreForAttempt,
+  getAiFeedbackForAttempt,
+  CATEGORY_LABELS,
+} from "../data/mock";
+import { scorePercent } from "../data/rubric";
+import { formatShortDate, cn } from "../lib/utils";
 
 const SORT_COLUMNS = [
   { key: "promptTitle", label: "Prompt" },
   { key: "category", label: "Category" },
-  { key: "order", label: "Date" },
-  { key: "selfScore", label: "Self-Score" },
-  { key: "aiScore", label: "AI-Score" },
+  { key: "timestamp", label: "Date" },
+  { key: "selfScorePercent", label: "Self-Score" },
+  { key: "aiScorePercent", label: "AI-Score" },
 ];
 
+/** Attempt rows joined with their prompt and score records, since the
+ * mock attempt itself only carries ids — everything display-worthy is
+ * looked up through the mock-layer helpers, the same way it would be
+ * for real Firestore-backed data. */
+function buildRows(attempts) {
+  return attempts.map((attempt) => {
+    const prompt = getPromptById(attempt.promptId);
+    const selfScore = getSelfScoreForAttempt(attempt.id);
+    const aiFeedback = getAiFeedbackForAttempt(attempt.id);
+    return {
+      id: attempt.id,
+      promptTitle: prompt?.title ?? "Untitled prompt",
+      category: prompt?.category ?? "web",
+      timestamp: attempt.timestamp,
+      date: formatShortDate(attempt.timestamp),
+      selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
+      aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
+    };
+  });
+}
+
 export default function ProgressPage() {
-  const [sortKey, setSortKey] = useState("order");
+  const [sortKey, setSortKey] = useState("timestamp");
   const [sortDir, setSortDir] = useState("desc");
 
-  if (mockAttempts.length === 0) {
+  const attempts = getAttemptsForUser(mockUser.id);
+
+  if (attempts.length === 0) {
     return (
       <PageShell>
         <PageHeader
@@ -60,21 +91,21 @@ export default function ProgressPage() {
     );
   }
 
-  const totalAttempts = mockAttempts.length;
-  const avgSelf = Math.round(
-    mockAttempts.reduce((sum, a) => sum + a.selfScore, 0) / totalAttempts,
-  );
-  const avgAi = Math.round(mockAttempts.reduce((sum, a) => sum + a.aiScore, 0) / totalAttempts);
+  const rows = buildRows(attempts);
+  const totalAttempts = rows.length;
+  const avgSelf = Math.round(rows.reduce((sum, r) => sum + r.selfScorePercent, 0) / totalAttempts);
+  const avgAi = Math.round(rows.reduce((sum, r) => sum + r.aiScorePercent, 0) / totalAttempts);
 
   const categoryTotals = {};
-  for (const attempt of mockAttempts) {
-    const bucket = categoryTotals[attempt.category] ?? { sum: 0, count: 0 };
-    bucket.sum += attempt.score;
+  for (const row of rows) {
+    const bucket = categoryTotals[row.category] ?? { sum: 0, count: 0 };
+    bucket.sum += row.selfScorePercent;
     bucket.count += 1;
-    categoryTotals[attempt.category] = bucket;
+    categoryTotals[row.category] = bucket;
   }
   const categoryAverages = Object.entries(categoryTotals).map(([category, { sum, count }]) => ({
-    label: category,
+    category,
+    label: CATEGORY_LABELS[category] ?? category,
     value: Math.round(sum / count),
   }));
   const bestCategory = categoryAverages.reduce(
@@ -87,17 +118,18 @@ export default function ProgressPage() {
       setSortDir((direction) => (direction === "asc" ? "desc" : "asc"));
     } else {
       setSortKey(key);
-      setSortDir(key === "order" ? "desc" : "asc");
+      setSortDir(key === "timestamp" ? "desc" : "asc");
     }
   }
 
-  const sortedAttempts = [...mockAttempts].sort((a, b) => {
+  const sortedRows = [...rows].sort((a, b) => {
     const aValue = a[sortKey];
     const bValue = b[sortKey];
-    const diff =
-      typeof aValue === "string" ? aValue.localeCompare(bValue) : aValue - bValue;
+    const diff = typeof aValue === "string" ? aValue.localeCompare(bValue) : aValue - bValue;
     return sortDir === "asc" ? diff : -diff;
   });
+
+  const chronologicalRows = [...rows].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
   return (
     <PageShell>
@@ -137,8 +169,8 @@ export default function ProgressPage() {
         </CardHeader>
         <CardContent>
           <TrendLineChart
-            ariaLabel={`Self-score and AI-score by attempt across ${totalAttempts} attempts, self-score trending from ${mockAttempts[0].selfScore}% to ${mockAttempts[totalAttempts - 1].selfScore}%, AI score trending from ${mockAttempts[0].aiScore}% to ${mockAttempts[totalAttempts - 1].aiScore}%`}
-            data={mockAttempts.map((a) => ({ label: a.date, self: a.selfScore, ai: a.aiScore }))}
+            ariaLabel={`Self-score and AI-score by attempt across ${totalAttempts} attempts, self-score trending from ${chronologicalRows[0].selfScorePercent}% to ${chronologicalRows[totalAttempts - 1].selfScorePercent}%, AI score trending from ${chronologicalRows[0].aiScorePercent}% to ${chronologicalRows[totalAttempts - 1].aiScorePercent}%`}
+            data={chronologicalRows.map((r) => ({ label: r.date, self: r.selfScorePercent, ai: r.aiScorePercent }))}
             series={[
               { key: "self", label: "Self-Score", color: "var(--color-neutral-700)" },
               { key: "ai", label: "AI Score", color: "var(--color-primary-600)" },
@@ -148,7 +180,7 @@ export default function ProgressPage() {
           <ChartDataTable
             caption="Self-score and AI-score by attempt"
             columns={["Date", "Self-Score", "AI-Score"]}
-            rows={mockAttempts.map((a) => [a.date, `${a.selfScore}%`, `${a.aiScore}%`])}
+            rows={chronologicalRows.map((r) => [r.date, `${r.selfScorePercent}%`, `${r.aiScorePercent}%`])}
           />
         </CardContent>
       </Card>
@@ -196,25 +228,25 @@ export default function ProgressPage() {
               </tr>
             </thead>
             <tbody>
-              {sortedAttempts.map((attempt) => (
-                <tr key={attempt.id} className="border-b border-neutral-50 last:border-0">
+              {sortedRows.map((row) => (
+                <tr key={row.id} className="border-b border-neutral-50 last:border-0">
                   <td className="py-3 pr-4 text-small font-medium text-neutral-900">
-                    {attempt.promptTitle}
+                    {row.promptTitle}
                   </td>
                   <td className="py-3 pr-4">
-                    <Badge>{attempt.category}</Badge>
+                    <Badge>{CATEGORY_LABELS[row.category] ?? row.category}</Badge>
                   </td>
                   <td className="py-3 pr-4 text-small whitespace-nowrap text-neutral-500">
-                    {attempt.date}
+                    {row.date}
                   </td>
-                  <td className="py-3 pr-4 text-small text-neutral-700">{attempt.selfScore}%</td>
-                  <td className="py-3 pr-4 text-small text-neutral-700">{attempt.aiScore}%</td>
+                  <td className="py-3 pr-4 text-small text-neutral-700">{row.selfScorePercent}%</td>
+                  <td className="py-3 pr-4 text-small text-neutral-700">{row.aiScorePercent}%</td>
                   <td className="py-3 text-right whitespace-nowrap">
                     <Link
-                      to={`/progress/${attempt.id}`}
+                      to={`/progress/${row.id}`}
                       className="text-small font-semibold text-primary-600 hover:underline"
                     >
-                      View<span className="sr-only"> details for {attempt.promptTitle}</span>
+                      View<span className="sr-only"> details for {row.promptTitle}</span>
                     </Link>
                   </td>
                 </tr>

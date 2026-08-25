@@ -1,40 +1,36 @@
 /**
- * Fixed self-review rubric — five criteria every attempt is scored
- * against, each with a short guiding question and a 1-5 rating.
- *
- * NOTE: no rubric-definitions planning doc was found in this repository,
- * so the guiding questions below are original, concise phrasing written
- * to match each criterion's name. Swap in the project's exact wording
- * here if it differs — this is the single source both the Self-Review
- * screen and (eventually) AI feedback should read from.
+ * Fixed self-review rubric — the five criteria every attempt is scored
+ * against, in this exact order. This is the project's canonical
+ * evaluation rubric: the ids, names, and questions are the fixed schema
+ * both the Self-Review screen and AI feedback read from and write into
+ * (mockSelfScores/mockAiFeedback `scores`/`justifications` objects use
+ * these same ids as keys), so don't reword or reorder them.
  */
 export const RUBRIC_CRITERIA = [
   {
-    id: "problem-framing",
+    id: "problemFraming",
     name: "Problem Framing",
-    question:
-      "Did you clearly define the problem, the user, and any constraints before jumping into solutions?",
+    question: "Did they understand and restate the actual problem before jumping to solutions?",
   },
   {
-    id: "user-consideration",
+    id: "userConsideration",
     name: "User Consideration",
-    question:
-      "Did you account for real user needs, contexts, and edge cases — including accessibility?",
+    question: "Did they think about who the user is and what they need?",
   },
   {
-    id: "structure-of-thought",
+    id: "structureOfThought",
     name: "Structure of Thought Process",
-    question: "Was your thinking organized and easy to follow from problem to solution?",
+    question: "Was their approach organized and logical, or scattered?",
   },
   {
-    id: "trade-off-reasoning",
+    id: "tradeoffReasoning",
     name: "Trade-off Reasoning",
-    question: "Did you weigh alternative approaches and explain why you chose this one?",
+    question: "Did they acknowledge alternatives and explain why they chose one path?",
   },
   {
-    id: "communication-clarity",
+    id: "communicationClarity",
     name: "Communication Clarity",
-    question: "Would someone unfamiliar with the problem understand your sketch and notes on their own?",
+    question: "Could someone else follow their reasoning easily from the write-up/notes?",
   },
 ];
 
@@ -46,3 +42,16 @@ export const RATING_SCALE_LABELS = {
   4: "Strong",
   5: "Excellent",
 };
+
+/** Sum of all five criteria, each scored 1-5. */
+export const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
+
+/** Total across all five criteria for a `{ [criterionId]: 1-5 }` scores object. */
+export function scoreTotal(scores) {
+  return RUBRIC_CRITERIA.reduce((sum, criterion) => sum + (scores[criterion.id] ?? 0), 0);
+}
+
+/** Total expressed as a whole-number percentage of MAX_SCORE. */
+export function scorePercent(scores) {
+  return Math.round((scoreTotal(scores) / MAX_SCORE) * 100);
+}
