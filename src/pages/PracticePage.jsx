@@ -14,12 +14,13 @@ import {
   LoadingIndicator,
 } from "../components/ui";
 import { getPromptById, CATEGORY_LABELS } from "../data/mock";
+import { useAuth } from "../contexts/AuthContext";
+import { createAttempt } from "../lib/attempts";
+
+const excalidrawModule = import("@excalidraw/excalidraw");
 
 const Excalidraw = lazy(async () => {
-  const [, mod] = await Promise.all([
-    import("@excalidraw/excalidraw/index.css"),
-    import("@excalidraw/excalidraw"),
-  ]);
+  const [, mod] = await Promise.all([import("@excalidraw/excalidraw/index.css"), excalidrawModule]);
   return { default: mod.Excalidraw };
 });
 
@@ -56,25 +57,35 @@ function buildMilestones(totalSeconds) {
   return milestones;
 }
 
-/**
- * Stub for exporting the Excalidraw scene. Wiring this up to actually
- * read excalidrawAPI.getSceneElements()/getAppState() and call
- * exportToBlob/exportToSvg to produce real JSON + PNG payloads is part
- * of the backend integration phase — for now it's a documented no-op so
- * the submit flow has a clear, single place to hook that in later.
- */
-function exportCanvasStub(excalidrawApi) {
-  if (!excalidrawApi) return { sceneJson: null, pngDataUrl: null };
-  // TODO(backend integration): serialize excalidrawApi.getSceneElements()
-  // to JSON and call exportToBlob() for a PNG, then upload both with the
-  // attempt instead of returning nulls.
-  return { sceneJson: null, pngDataUrl: null };
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Renders the finished Excalidraw scene to a PNG, base64-encoded as a
+ * data URL — this is what gets sent to the AI feedback function so
+ * Gemini can actually see what was sketched. */
+async function exportCanvasToBase64Png(excalidrawApi) {
+  if (!excalidrawApi) return null;
+  const { exportToBlob } = await excalidrawModule;
+  const blob = await exportToBlob({
+    elements: excalidrawApi.getSceneElements(),
+    appState: excalidrawApi.getAppState(),
+    files: excalidrawApi.getFiles(),
+    mimeType: "image/png",
+  });
+  return blobToBase64(blob);
 }
 
 export default function PracticePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
 
   const prompt = getPromptById(searchParams.get("prompt"));
 
@@ -87,6 +98,8 @@ export default function PracticePage() {
   const [earlySubmitOpen, setEarlySubmitOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState(null);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const endTimeRef = useRef(null);
   const milestonesRef = useRef(new Set());
@@ -184,10 +197,31 @@ export default function PracticePage() {
     }
   }
 
-  function finalizeSubmit() {
-    exportCanvasStub(excalidrawApiRef.current);
-    setEarlySubmitOpen(false);
-    navigate(`/practice/review?prompt=${prompt.id}`);
+  async function finalizeSubmit() {
+    if (isFinalizing) return;
+    setIsFinalizing(true);
+    setSubmitError("");
+    try {
+      const canvasImageBase64 = await exportCanvasToBase64Png(excalidrawApiRef.current);
+      const totalSeconds = selectedDuration * 60;
+      const timeSpentMinutes = Math.max(
+        1,
+        Math.round((totalSeconds - remainingSeconds) / 60),
+      );
+      const attemptId = await createAttempt({
+        userId: user.id,
+        promptId: prompt.id,
+        timeSpentMinutes,
+        notesText: notes,
+      });
+      setEarlySubmitOpen(false);
+      navigate(`/practice/review?prompt=${prompt.id}`, {
+        state: { attemptId, notesText: notes, canvasImageBase64 },
+      });
+    } catch {
+      setSubmitError("Couldn't submit your attempt. Check your connection and try again.");
+      setIsFinalizing(false);
+    }
   }
 
   function confirmLeave() {
@@ -310,9 +344,17 @@ export default function PracticePage() {
               formatClock(remainingSeconds)
             )}
           </span>
-          <Button onClick={handleSubmitClick}>Submit</Button>
+          <Button onClick={handleSubmitClick} loading={isFinalizing} disabled={isFinalizing}>
+            Submit
+          </Button>
         </div>
       </div>
+
+      {submitError && (
+        <p role="alert" className="text-caption font-medium text-danger-600">
+          {submitError}
+        </p>
+      )}
 
       {promptExpanded && (
         <Card id="prompt-panel">
@@ -363,10 +405,12 @@ export default function PracticePage() {
         description={`You still have ${formatClock(remainingSeconds)} left on the clock. Once you submit, you can't return to this canvas.`}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setEarlySubmitOpen(false)}>
+            <Button variant="secondary" onClick={() => setEarlySubmitOpen(false)} disabled={isFinalizing}>
               Keep Working
             </Button>
-            <Button onClick={finalizeSubmit}>Submit Now</Button>
+            <Button onClick={finalizeSubmit} loading={isFinalizing} disabled={isFinalizing}>
+              Submit Now
+            </Button>
           </>
         }
       >

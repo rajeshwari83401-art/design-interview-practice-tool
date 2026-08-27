@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import { Card, CardContent, Button, EmptyState } from "../components/ui";
@@ -17,7 +17,9 @@ const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
 export default function SelfReviewPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const prompt = getPromptById(searchParams.get("prompt"));
+  const { attemptId, notesText, canvasImageBase64 } = location.state ?? {};
 
   const [ratings, setRatings] = useState({});
 
@@ -31,10 +33,12 @@ export default function SelfReviewPage() {
 
   function handleSubmitReview() {
     if (!allRated) return;
-    navigate(`/practice/feedback?prompt=${prompt.id}`, { state: { ratings } });
+    navigate(`/practice/feedback?prompt=${prompt.id}`, {
+      state: { ratings, attemptId, notesText, canvasImageBase64 },
+    });
   }
 
-  if (!prompt) {
+  if (!prompt || !attemptId) {
     return (
       <PageShell>
         <PageHeader title="Self-Review" subtitle="Rate your own attempt against the rubric." />

@@ -12,7 +12,8 @@ import {
   CriterionComparisonCard,
   ScoreTotal,
 } from "../components/ui";
-import { getPromptById, requestAiFeedback } from "../data/mock";
+import { getPromptById } from "../data/mock";
+import { requestAiFeedback } from "../lib/aiFeedback";
 import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
 
 /**
@@ -25,17 +26,23 @@ export default function AiFeedbackPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const prompt = getPromptById(searchParams.get("prompt"));
-  const selfRatings = location.state?.ratings;
+  const { ratings: selfRatings, attemptId, notesText, canvasImageBase64 } = location.state ?? {};
 
   const [status, setStatus] = useState("loading"); // "loading" | "error" | "ready"
   const [feedback, setFeedback] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!prompt || !selfRatings) return;
+    if (!prompt || !selfRatings || !attemptId || !canvasImageBase64) return;
     let cancelled = false;
 
-    requestAiFeedback(selfRatings)
+    requestAiFeedback({
+      attemptId,
+      promptTitle: prompt.title,
+      promptDescription: prompt.description,
+      notesText: notesText ?? "",
+      canvasImageBase64,
+    })
       .then((data) => {
         if (cancelled) return;
         setFeedback(data);
@@ -49,9 +56,9 @@ export default function AiFeedbackPage() {
     return () => {
       cancelled = true;
     };
-  }, [prompt, selfRatings, attempt]);
+  }, [prompt, selfRatings, attemptId, canvasImageBase64, notesText, attempt]);
 
-  if (!prompt || !selfRatings) {
+  if (!prompt || !selfRatings || !attemptId || !canvasImageBase64) {
     return (
       <PageShell>
         <PageHeader
