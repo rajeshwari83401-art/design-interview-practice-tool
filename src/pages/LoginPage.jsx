@@ -9,9 +9,10 @@ import {
   CardContent,
   Input,
   Button,
+  GoogleIcon,
 } from "../components/ui";
 import { isValidEmail } from "../lib/utils";
-import { logIn, mapAuthError } from "../lib/auth";
+import { logIn, signInWithGoogle, mapAuthError } from "../lib/auth";
 
 function validate({ email, password }) {
   const errors = {};
@@ -41,6 +42,7 @@ export default function LoginPage() {
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [formError, setFormError] = useState("");
 
@@ -84,6 +86,20 @@ export default function LoginPage() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    if (isGoogleSubmitting) return;
+    setAuthError(null);
+    setFormError("");
+    setIsGoogleSubmitting(true);
+    try {
+      await signInWithGoogle();
+      navigate("/dashboard");
+    } catch (error) {
+      setFormError(mapAuthError(error).message);
+      setIsGoogleSubmitting(false);
+    }
+  }
+
   return (
     <AuthShell>
       <Card>
@@ -98,6 +114,22 @@ export default function LoginPage() {
                 {formError}
               </p>
             )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              loading={isGoogleSubmitting}
+              disabled={isSubmitting}
+              onClick={handleGoogleSignIn}
+            >
+              {!isGoogleSubmitting && <GoogleIcon className="size-5" />}
+              Continue with Google
+            </Button>
+            <div className="flex items-center gap-3" role="presentation">
+              <div className="h-px flex-1 bg-neutral-200" />
+              <span className="text-caption text-neutral-500">or</span>
+              <div className="h-px flex-1 bg-neutral-200" />
+            </div>
             <Input
               label="Email"
               type="email"
@@ -124,7 +156,13 @@ export default function LoginPage() {
                 Forgot password?
               </Link>
             </div>
-            <Button type="submit" size="lg" loading={isSubmitting} className="mt-2">
+            <Button
+              type="submit"
+              size="lg"
+              loading={isSubmitting}
+              disabled={isGoogleSubmitting}
+              className="mt-2"
+            >
               Log In
             </Button>
             <p className="text-center text-small text-neutral-500">

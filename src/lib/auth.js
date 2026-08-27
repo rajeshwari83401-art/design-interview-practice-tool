@@ -1,9 +1,13 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   signOut,
 } from "firebase/auth";
 import { auth } from "./firebase";
+
+const googleProvider = new GoogleAuthProvider();
 
 export function signUp(email, password) {
   return createUserWithEmailAndPassword(auth, email, password);
@@ -11,6 +15,13 @@ export function signUp(email, password) {
 
 export function logIn(email, password) {
   return signInWithEmailAndPassword(auth, email, password);
+}
+
+/** Signs in (or, on first use, signs up) with a Google account via a
+ * popup. Works for both Login and Signup — Google doesn't distinguish
+ * the two, it just returns an existing or newly-created account. */
+export function signInWithGoogle() {
+  return signInWithPopup(auth, googleProvider);
 }
 
 export function logOut() {
@@ -51,6 +62,19 @@ export function mapAuthError(error) {
       };
     case "auth/network-request-failed":
       return { field: null, message: "Network error. Check your connection and try again." };
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return { field: null, message: "Sign-in was cancelled. Please try again." };
+    case "auth/popup-blocked":
+      return {
+        field: null,
+        message: "Your browser blocked the sign-in popup. Allow popups for this site and try again.",
+      };
+    case "auth/account-exists-with-different-credential":
+      return {
+        field: null,
+        message: "An account already exists with this email using a different sign-in method.",
+      };
     default:
       return { field: null, message: "Something went wrong. Please try again." };
   }

@@ -9,9 +9,10 @@ import {
   CardContent,
   Input,
   Button,
+  GoogleIcon,
 } from "../components/ui";
 import { isValidEmail } from "../lib/utils";
-import { signUp, mapAuthError } from "../lib/auth";
+import { signUp, signInWithGoogle, mapAuthError } from "../lib/auth";
 
 function validate({ email, password, confirmPassword }) {
   const errors = {};
@@ -50,6 +51,7 @@ export default function SignupPage() {
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [formError, setFormError] = useState("");
 
@@ -93,6 +95,20 @@ export default function SignupPage() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    if (isGoogleSubmitting) return;
+    setAuthError(null);
+    setFormError("");
+    setIsGoogleSubmitting(true);
+    try {
+      await signInWithGoogle();
+      navigate("/dashboard");
+    } catch (error) {
+      setFormError(mapAuthError(error).message);
+      setIsGoogleSubmitting(false);
+    }
+  }
+
   return (
     <AuthShell>
       <Card>
@@ -107,6 +123,22 @@ export default function SignupPage() {
                 {formError}
               </p>
             )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              loading={isGoogleSubmitting}
+              disabled={isSubmitting}
+              onClick={handleGoogleSignIn}
+            >
+              {!isGoogleSubmitting && <GoogleIcon className="size-5" />}
+              Continue with Google
+            </Button>
+            <div className="flex items-center gap-3" role="presentation">
+              <div className="h-px flex-1 bg-neutral-200" />
+              <span className="text-caption text-neutral-500">or</span>
+              <div className="h-px flex-1 bg-neutral-200" />
+            </div>
             <Input
               label="Email"
               type="email"
@@ -135,7 +167,13 @@ export default function SignupPage() {
               onBlur={handleBlur("confirmPassword")}
               error={visibleError("confirmPassword")}
             />
-            <Button type="submit" size="lg" loading={isSubmitting} className="mt-2">
+            <Button
+              type="submit"
+              size="lg"
+              loading={isSubmitting}
+              disabled={isGoogleSubmitting}
+              className="mt-2"
+            >
               Create Account
             </Button>
             <p className="text-center text-small text-neutral-500">

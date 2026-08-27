@@ -10,5 +10,6 @@ export { Textarea } from "./Textarea";
 export { ProgressBar } from "./ProgressBar";
 export { Skeleton, LoadingIndicator } from "./Skeleton";
 export { EmptyState } from "./EmptyState";
+export { GoogleIcon } from "./GoogleIcon";
 export { ScorePills } from "./ScorePills";
 export { CriterionComparisonCard, ScoreTotal } from "./CriterionComparisonCard";
