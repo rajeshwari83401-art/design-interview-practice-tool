@@ -11,6 +11,7 @@ import {
   Button,
 } from "../components/ui";
 import { isValidEmail } from "../lib/utils";
+import { logIn, mapAuthError } from "../lib/auth";
 
 function validate({ email, password }) {
   const errors = {};
@@ -29,9 +30,10 @@ function validate({ email, password }) {
 }
 
 /**
- * LoginPage — sign in. Fully client-side validated (no backend yet); a
- * successful submit is simulated and lands the user on the Dashboard,
- * same as every other mocked async action in this app.
+ * LoginPage — sign in with Firebase Auth (email/password). Client-side
+ * validated first, then authenticated; Firebase Auth error codes are
+ * mapped to the same field-level error style as local validation, or a
+ * page-level banner for errors that aren't tied to a specific field.
  */
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -39,28 +41,47 @@ export default function LoginPage() {
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState(null);
+  const [formError, setFormError] = useState("");
 
   const errors = validate(values);
-  const visibleError = (field) => (touched[field] || submitAttempted ? errors[field] : undefined);
+  const visibleError = (field) =>
+    (touched[field] || submitAttempted ? errors[field] : undefined) ??
+    (authError?.field === field ? authError.message : undefined);
 
   function handleChange(field) {
-    return (event) => setValues((prev) => ({ ...prev, [field]: event.target.value }));
+    return (event) => {
+      setValues((prev) => ({ ...prev, [field]: event.target.value }));
+      setAuthError(null);
+      setFormError("");
+    };
   }
 
   function handleBlur(field) {
     return () => setTouched((prev) => ({ ...prev, [field]: true }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (isSubmitting) return;
     setSubmitAttempted(true);
     if (Object.keys(errors).length > 0) return;
 
+    setAuthError(null);
+    setFormError("");
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      await logIn(values.email, values.password);
       navigate("/dashboard");
-    }, 900);
+    } catch (error) {
+      const mapped = mapAuthError(error);
+      if (mapped.field) {
+        setAuthError(mapped);
+      } else {
+        setFormError(mapped.message);
+      }
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -72,6 +93,11 @@ export default function LoginPage() {
         </CardHeader>
         <form onSubmit={handleSubmit} noValidate>
           <CardContent className="flex flex-col gap-4">
+            {formError && (
+              <p role="alert" className="text-caption font-medium text-danger-600">
+                {formError}
+              </p>
+            )}
             <Input
               label="Email"
               type="email"

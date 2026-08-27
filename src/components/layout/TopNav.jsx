@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Bell, ChevronDown, LogOut, Menu as MenuIcon, User, X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useAuth } from "../../contexts/AuthContext";
 
 /**
  * TopNav — persistent app header: logo (left), pill-shaped section nav
@@ -227,6 +228,8 @@ function NotificationMenu({ notifications }) {
 function ProfileMenu({ user }) {
   const { open, setOpen, triggerRef, panelRef } = usePopover();
   const menuId = useId();
+  const navigate = useNavigate();
+  const { logout } = useAuth();
   const initials = user.name
     .split(" ")
     .map((part) => part[0])
@@ -238,6 +241,12 @@ function ProfileMenu({ user }) {
     if (!open) return;
     panelRef.current?.querySelector('[role="menuitem"]')?.focus();
   }, [open, panelRef]);
+
+  async function handleLogout() {
+    setOpen(false);
+    await logout();
+    navigate("/login");
+  }
 
   function handleMenuKeyDown(event) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -300,16 +309,16 @@ function ProfileMenu({ user }) {
             <User className="size-4" aria-hidden="true" />
             Profile
           </Link>
-          <Link
+          <button
+            type="button"
             role="menuitem"
             tabIndex={-1}
-            to="/login"
-            onClick={() => setOpen(false)}
+            onClick={handleLogout}
             className="flex items-center gap-2 rounded-lg px-3 py-2 text-small text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50"
           >
             <LogOut className="size-4" aria-hidden="true" />
             Log out
-          </Link>
+          </button>
         </div>
       )}
     </div>

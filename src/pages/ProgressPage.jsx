@@ -24,7 +24,6 @@ import {
 } from "../components/ui";
 import { TrendLineChart, BarChart, ChartDataTable } from "../components/charts";
 import {
-  mockUser,
   getAttemptsForUser,
   getPromptById,
   getSelfScoreForAttempt,
@@ -33,6 +32,7 @@ import {
 } from "../data/mock";
 import { scorePercent } from "../data/rubric";
 import { formatShortDate, cn } from "../lib/utils";
+import { useAuth } from "../contexts/AuthContext";
 
 const SORT_COLUMNS = [
   { key: "promptTitle", label: "Prompt" },
@@ -64,10 +64,11 @@ function buildRows(attempts) {
 }
 
 export default function ProgressPage() {
+  const { user } = useAuth();
   const [sortKey, setSortKey] = useState("timestamp");
   const [sortDir, setSortDir] = useState("desc");
 
-  const attempts = getAttemptsForUser(mockUser.id);
+  const attempts = getAttemptsForUser(user.id);
 
   if (attempts.length === 0) {
     return (

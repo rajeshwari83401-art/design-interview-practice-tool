@@ -15,7 +15,6 @@ import {
   Skeleton,
 } from "../components/ui";
 import {
-  mockUser,
   getAttemptsForUser,
   getPromptById,
   getSelfScoreForAttempt,
@@ -25,6 +24,7 @@ import {
 } from "../data/mock";
 import { scorePercent } from "../data/rubric";
 import { formatShortDate } from "../lib/utils";
+import { useAuth } from "../contexts/AuthContext";
 
 const RECENT_ATTEMPTS_LIMIT = 5;
 
@@ -143,6 +143,7 @@ function computeDashboardStats(attempts) {
  * no attempts, a single empty state instead of a grid of meaningless zeros.
  */
 export default function DashboardPage() {
+  const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -150,11 +151,11 @@ export default function DashboardPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const attempts = getAttemptsForUser(mockUser.id);
+  const attempts = getAttemptsForUser(user.id);
   const isEmpty = attempts.length === 0;
   const recentAttempts = [...attempts].reverse().slice(0, RECENT_ATTEMPTS_LIMIT);
   const stats = isEmpty ? null : computeDashboardStats(attempts);
-  const firstName = mockUser.name.split(" ")[0];
+  const firstName = user.name.split(" ")[0];
 
   return (
     <PageShell>
