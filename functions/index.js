@@ -10,7 +10,10 @@ const db = getFirestore();
 
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
-const MODEL = "gemini-2.5-flash";
+// Google retired gemini-2.5-flash for new API keys (confirmed live against
+// this project's key, which returned a 404 pointing here); gemini-3.6-flash
+// is the current equivalent fast/multimodal model.
+const MODEL = "gemini-3.6-flash";
 
 /**
  * The fixed 5-criterion rubric every attempt is scored against. Keep the
