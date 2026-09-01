@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+package-lock.json
+functions/package-lock.json
 
 # Environment variables — never commit real secrets/keys.
 .env
@@ -32,3 +34,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+package-lock.json
+functions/package-lock.json

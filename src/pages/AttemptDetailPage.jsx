@@ -185,7 +185,7 @@ export default function AttemptDetailPage() {
         <CardHeader>
           <CardTitle>Canvas Snapshot</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2">
+        <CardContent className="flex flex-col gap-2 canvas-container">
           <img
             src={canvasLoadFailed ? PLACEHOLDER_CANVAS_SRC : attempt.canvasSnapshotUrl}
             onError={() => setCanvasLoadFailed(true)}
@@ -204,7 +204,7 @@ export default function AttemptDetailPage() {
         <CardHeader>
           <CardTitle>Notes</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="notes-container">
           <p className="text-body whitespace-pre-wrap text-neutral-700">
             {attempt.notesText || "No notes were added for this attempt."}
           </p>

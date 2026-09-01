@@ -160,3 +160,17 @@
     }
   }
 }
+
+
+.canvas-container, .notes-container {
+  max-height: 400px;
+  overflow-y: auto;
+}
+.canvas-container img{
+  max-width: 50%;
+  margin: 0 auto;
+}
+
+.notes-container {
+    max-height: 500px;   
+}
