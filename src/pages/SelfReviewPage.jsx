@@ -4,6 +4,7 @@ import { ClipboardList } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import { Card, CardContent, Button, EmptyState, LoadingIndicator } from "../components/ui";
 import { getPromptById } from "../lib/prompts";
+import { saveSelfScores } from "../lib/attempts";
 import { RUBRIC_CRITERIA, RATING_SCALE_LABELS } from "../data/rubric";
 
 const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
@@ -24,6 +25,8 @@ export default function SelfReviewPage() {
   const [prompt, setPrompt] = useState(null);
   const [promptLoading, setPromptLoading] = useState(true);
   const [ratings, setRatings] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -52,11 +55,23 @@ export default function SelfReviewPage() {
     setRatings((prev) => ({ ...prev, [criterionId]: value }));
   }
 
-  function handleSubmitReview() {
-    if (!allRated) return;
-    navigate(`/practice/feedback?prompt=${prompt.id}`, {
-      state: { ratings, attemptId, notesText, canvasImageBase64 },
-    });
+  async function handleSubmitReview() {
+    if (!allRated || isSaving) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      await saveSelfScores(attemptId, ratings);
+      // The AI Feedback page's own effect is what actually calls the
+      // generateAiFeedback Cloud Function — navigating there with this
+      // state is what triggers it, and its existing loading state covers
+      // the wait.
+      navigate(`/practice/feedback?prompt=${prompt.id}`, {
+        state: { ratings, attemptId, notesText, canvasImageBase64 },
+      });
+    } catch {
+      setSaveError("Couldn't save your self-review. Check your connection and try again.");
+      setIsSaving(false);
+    }
   }
 
   if (promptLoading) {
@@ -119,12 +134,22 @@ export default function SelfReviewPage() {
 
       <Card>
         <CardContent className="flex flex-col items-start gap-2">
-          <Button size="lg" disabled={!allRated} onClick={handleSubmitReview}>
+          <Button
+            size="lg"
+            disabled={!allRated || isSaving}
+            loading={isSaving}
+            onClick={handleSubmitReview}
+          >
             Submit Self-Review
           </Button>
           {!allRated && (
             <p className="text-small text-neutral-500">
               Rate all 5 criteria to submit — {RUBRIC_CRITERIA.length - ratedCount} left.
+            </p>
+          )}
+          {saveError && (
+            <p role="alert" className="text-caption font-medium text-danger-600">
+              {saveError}
             </p>
           )}
         </CardContent>

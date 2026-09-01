@@ -14,14 +14,9 @@ import {
   EmptyState,
   Skeleton,
 } from "../components/ui";
-import {
-  getAttemptsForUser,
-  getPromptById,
-  getSelfScoreForAttempt,
-  getAiFeedbackForAttempt,
-  CATEGORY_LABELS,
-  MOCK_NOW,
-} from "../data/mock";
+import { CATEGORY_LABELS } from "../data/mock";
+import { getPromptById } from "../lib/prompts";
+import { getAttemptsForUser, getSelfScoreForAttempt, getAiFeedbackForAttempt } from "../lib/attempts";
 import { scorePercent } from "../data/rubric";
 import { formatShortDate } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -37,9 +32,13 @@ function dayKey(isoString) {
   return new Date(isoString).toISOString().slice(0, 10);
 }
 
+// Reads straight off the attempt object rather than through
+// getSelfScoreForAttempt(attempt.id): this runs over every attempt in
+// the month/streak calculations below, and every attempt returned by
+// getAttemptsForUser already carries its own `selfScores` field, so
+// there's no need to re-fetch each attempt document individually here.
 function selfScorePercent(attempt) {
-  const selfScore = getSelfScoreForAttempt(attempt.id);
-  return selfScore ? scorePercent(selfScore.scores) : 0;
+  return attempt.selfScores ? scorePercent(attempt.selfScores) : 0;
 }
 
 function average(values) {
@@ -77,15 +76,13 @@ function currentStreakAsOf(attempts, asOfDate) {
 }
 
 /**
- * Computes the four Dashboard stat cards from the mock attempts/scores
- * directly, the same way this would eventually be computed from real
- * Firestore data — nothing here is pre-baked. Every "this month / last
- * month" comparison anchors to MOCK_NOW rather than the real current
- * date, since there's no backend yet to represent "today" otherwise.
+ * Computes the four Dashboard stat cards from the user's real attempts
+ * directly — nothing here is pre-baked. "This month / last month"
+ * comparisons anchor to the real current date.
  */
 function computeDashboardStats(attempts) {
-  const now = new Date(MOCK_NOW);
-  const thisMonthKey = monthKey(MOCK_NOW);
+  const now = new Date();
+  const thisMonthKey = monthKey(now.toISOString());
   const lastMonth = new Date(now);
   lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
   const lastMonthKey = monthKey(lastMonth.toISOString());
@@ -136,24 +133,69 @@ function computeDashboardStats(attempts) {
   };
 }
 
+/** Joins a slice of attempts with their prompt title/category and score
+ * percentages for display — the same join AttemptDetailPage and
+ * ProgressPage do, just over a handful of "recent" rows instead of the
+ * full history. */
+async function buildRecentRows(attempts) {
+  return Promise.all(
+    attempts.map(async (attempt) => {
+      const [prompt, selfScore, aiFeedback] = await Promise.all([
+        getPromptById(attempt.promptId),
+        getSelfScoreForAttempt(attempt.id),
+        getAiFeedbackForAttempt(attempt.id),
+      ]);
+      return {
+        id: attempt.id,
+        promptTitle: prompt?.title ?? "Untitled prompt",
+        category: prompt?.category ?? "web",
+        date: formatShortDate(attempt.timestamp),
+        selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
+        aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
+      };
+    }),
+  );
+}
+
 /**
- * DashboardPage — the landing screen after login. Simulates a brief data
- * fetch on mount so the loading skeleton is visible every time the route
- * loads, then renders the populated layout or, for a brand-new user with
- * no attempts, a single empty state instead of a grid of meaningless zeros.
+ * DashboardPage — the landing screen after login. Fetches the user's
+ * real attempts on mount, then renders the populated layout or, for a
+ * brand-new user with no attempts, a single empty state instead of a
+ * grid of meaningless zeros.
  */
 export default function DashboardPage() {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
+  const [attempts, setAttempts] = useState([]);
+  const [recentRows, setRecentRows] = useState([]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 700);
-    return () => clearTimeout(timer);
-  }, []);
+    let cancelled = false;
+    setIsLoading(true);
 
-  const attempts = getAttemptsForUser(user.id);
+    getAttemptsForUser(user.id)
+      .then(async (data) => {
+        if (cancelled) return;
+        setAttempts(data);
+        const recent = [...data].reverse().slice(0, RECENT_ATTEMPTS_LIMIT);
+        const rows = await buildRecentRows(recent);
+        if (cancelled) return;
+        setRecentRows(rows);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAttempts([]);
+        setRecentRows([]);
+        setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
+
   const isEmpty = attempts.length === 0;
-  const recentAttempts = [...attempts].reverse().slice(0, RECENT_ATTEMPTS_LIMIT);
   const stats = isEmpty ? null : computeDashboardStats(attempts);
   const firstName = user.name.split(" ")[0];
 
@@ -208,7 +250,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <RecentAttemptsCard attempts={recentAttempts} />
+          <RecentAttemptsCard rows={recentRows} />
 
           <StartPracticeCta />
         </>
@@ -246,21 +288,7 @@ function DashboardSkeleton() {
   );
 }
 
-function RecentAttemptsCard({ attempts }) {
-  const rows = attempts.map((attempt) => {
-    const prompt = getPromptById(attempt.promptId);
-    const selfScore = getSelfScoreForAttempt(attempt.id);
-    const aiFeedback = getAiFeedbackForAttempt(attempt.id);
-    return {
-      id: attempt.id,
-      promptTitle: prompt?.title ?? "Untitled prompt",
-      category: prompt?.category ?? "web",
-      date: formatShortDate(attempt.timestamp),
-      selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
-      aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
-    };
-  });
-
+function RecentAttemptsCard({ rows }) {
   return (
     <Card>
       <CardHeader>

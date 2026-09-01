@@ -67,19 +67,29 @@ function blobToBase64(blob) {
   });
 }
 
-/** Renders the finished Excalidraw scene to a PNG, base64-encoded as a
- * data URL — this is what gets sent to the AI feedback function so
- * Gemini can actually see what was sketched. */
-async function exportCanvasToBase64Png(excalidrawApi) {
-  if (!excalidrawApi) return null;
-  const { exportToBlob } = await excalidrawModule;
-  const blob = await exportToBlob({
-    elements: excalidrawApi.getSceneElements(),
-    appState: excalidrawApi.getAppState(),
-    files: excalidrawApi.getFiles(),
-    mimeType: "image/png",
-  });
-  return blobToBase64(blob);
+/**
+ * Exports everything a just-finished canvas needs to be saved: the PNG
+ * blob (uploaded to Storage, and also base64-encoded for the immediate
+ * Gemini call so it doesn't have to re-fetch its own upload), and the
+ * scene JSON (elements + appState) saved onto the attempt document so
+ * the canvas could be reconstructed/re-edited later, not just viewed as
+ * a flat image.
+ */
+async function exportCanvasArtifacts(excalidrawApi) {
+  if (!excalidrawApi) return { canvasBlob: null, canvasImageBase64: null, canvasJson: null };
+  const { exportToBlob, serializeAsJSON } = await excalidrawModule;
+  const elements = excalidrawApi.getSceneElements();
+  const appState = excalidrawApi.getAppState();
+  const files = excalidrawApi.getFiles();
+
+  const canvasBlob = await exportToBlob({ elements, appState, files, mimeType: "image/png" });
+  const canvasImageBase64 = await blobToBase64(canvasBlob);
+  // "database" (vs "local") strips embedded file data and export-only
+  // metadata, since the rendered PNG already covers that — this is just
+  // the editable scene state.
+  const canvasJson = JSON.parse(serializeAsJSON(elements, appState, files, "database"));
+
+  return { canvasBlob, canvasImageBase64, canvasJson };
 }
 
 export default function PracticePage() {
@@ -235,7 +245,9 @@ export default function PracticePage() {
     setIsFinalizing(true);
     setSubmitError("");
     try {
-      const canvasImageBase64 = await exportCanvasToBase64Png(excalidrawApiRef.current);
+      const { canvasBlob, canvasImageBase64, canvasJson } = await exportCanvasArtifacts(
+        excalidrawApiRef.current,
+      );
       const totalSeconds = selectedDuration * 60;
       const timeSpentMinutes = Math.max(
         1,
@@ -246,6 +258,8 @@ export default function PracticePage() {
         promptId: prompt.id,
         timeSpentMinutes,
         notesText: notes,
+        canvasJson,
+        canvasBlob,
       });
       setEarlySubmitOpen(false);
       navigate(`/practice/review?prompt=${prompt.id}`, {

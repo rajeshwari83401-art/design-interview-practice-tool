@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowDown,
@@ -21,15 +21,12 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadingIndicator,
 } from "../components/ui";
 import { TrendLineChart, BarChart, ChartDataTable } from "../components/charts";
-import {
-  getAttemptsForUser,
-  getPromptById,
-  getSelfScoreForAttempt,
-  getAiFeedbackForAttempt,
-  CATEGORY_LABELS,
-} from "../data/mock";
+import { CATEGORY_LABELS } from "../data/mock";
+import { getPromptById } from "../lib/prompts";
+import { getAttemptsForUser, getSelfScoreForAttempt, getAiFeedbackForAttempt } from "../lib/attempts";
 import { scorePercent } from "../data/rubric";
 import { formatShortDate, cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -42,35 +39,75 @@ const SORT_COLUMNS = [
   { key: "aiScorePercent", label: "AI-Score" },
 ];
 
-/** Attempt rows joined with their prompt and score records, since the
- * mock attempt itself only carries ids — everything display-worthy is
- * looked up through the mock-layer helpers, the same way it would be
- * for real Firestore-backed data. */
-function buildRows(attempts) {
-  return attempts.map((attempt) => {
-    const prompt = getPromptById(attempt.promptId);
-    const selfScore = getSelfScoreForAttempt(attempt.id);
-    const aiFeedback = getAiFeedbackForAttempt(attempt.id);
-    return {
-      id: attempt.id,
-      promptTitle: prompt?.title ?? "Untitled prompt",
-      category: prompt?.category ?? "web",
-      timestamp: attempt.timestamp,
-      date: formatShortDate(attempt.timestamp),
-      selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
-      aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
-    };
-  });
+/** Attempt rows joined with their prompt and score records — each
+ * attempt document only carries ids, so its title/category and score
+ * percentages are looked up through the real Firestore-backed helpers. */
+async function buildRows(attempts) {
+  return Promise.all(
+    attempts.map(async (attempt) => {
+      const [prompt, selfScore, aiFeedback] = await Promise.all([
+        getPromptById(attempt.promptId),
+        getSelfScoreForAttempt(attempt.id),
+        getAiFeedbackForAttempt(attempt.id),
+      ]);
+      return {
+        id: attempt.id,
+        promptTitle: prompt?.title ?? "Untitled prompt",
+        category: prompt?.category ?? "web",
+        timestamp: attempt.timestamp,
+        date: formatShortDate(attempt.timestamp),
+        selfScorePercent: selfScore ? scorePercent(selfScore.scores) : 0,
+        aiScorePercent: aiFeedback ? scorePercent(aiFeedback.scores) : 0,
+      };
+    }),
+  );
 }
 
 export default function ProgressPage() {
   const { user } = useAuth();
   const [sortKey, setSortKey] = useState("timestamp");
   const [sortDir, setSortDir] = useState("desc");
+  const [isLoading, setIsLoading] = useState(true);
+  const [rows, setRows] = useState([]);
 
-  const attempts = getAttemptsForUser(user.id);
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
 
-  if (attempts.length === 0) {
+    getAttemptsForUser(user.id)
+      .then(async (attempts) => {
+        if (cancelled) return;
+        const builtRows = await buildRows(attempts);
+        if (cancelled) return;
+        setRows(builtRows);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRows([]);
+        setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
+
+  if (isLoading) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Progress"
+          subtitle="Track how your self-review and AI scores trend over time."
+        />
+        <div className="flex justify-center py-12">
+          <LoadingIndicator text="Loading your progress…" />
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (rows.length === 0) {
     return (
       <PageShell>
         <PageHeader
@@ -92,7 +129,6 @@ export default function ProgressPage() {
     );
   }
 
-  const rows = buildRows(attempts);
   const totalAttempts = rows.length;
   const avgSelf = Math.round(rows.reduce((sum, r) => sum + r.selfScorePercent, 0) / totalAttempts);
   const avgAi = Math.round(rows.reduce((sum, r) => sum + r.aiScorePercent, 0) / totalAttempts);

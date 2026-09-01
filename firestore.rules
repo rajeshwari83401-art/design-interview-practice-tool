@@ -17,13 +17,21 @@ service cloud.firestore {
     }
 
     // Attempts belong to exactly one user. A user may only create an
-    // attempt tagged with their own uid, and may only read, update, or
-    // delete attempts whose stored userId matches their own uid.
+    // attempt tagged with their own uid, and may only read or delete
+    // attempts whose stored userId matches their own uid. Updates are
+    // scoped further: a client may only add its own `selfScores` onto
+    // an attempt it already owns — every other field (canvasJson,
+    // canvasSnapshotUrl, promptId, userId, and `aiFeedback`, which only
+    // the generateAiFeedback Cloud Function's Admin SDK call is ever
+    // allowed to set) is immutable from the client's side once created.
     match /attempts/{attemptId} {
       allow create: if request.auth != null
         && request.resource.data.userId == request.auth.uid;
-      allow read, update, delete: if request.auth != null
+      allow read, delete: if request.auth != null
         && resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["selfScores"]);
     }
   }
 }

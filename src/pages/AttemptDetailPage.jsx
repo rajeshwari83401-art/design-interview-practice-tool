@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, FileQuestion, Sparkles } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
@@ -11,16 +11,13 @@ import {
   DifficultyBadge,
   Button,
   EmptyState,
+  LoadingIndicator,
   CriterionComparisonCard,
   ScoreTotal,
 } from "../components/ui";
-import {
-  getAttemptById,
-  getPromptById,
-  getSelfScoreForAttempt,
-  getAiFeedbackForAttempt,
-  CATEGORY_LABELS,
-} from "../data/mock";
+import { CATEGORY_LABELS } from "../data/mock";
+import { getPromptById } from "../lib/prompts";
+import { getAttemptById, getSelfScoreForAttempt, getAiFeedbackForAttempt } from "../lib/attempts";
 import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
 import { formatShortDate } from "../lib/utils";
 
@@ -61,7 +58,45 @@ export default function AttemptDetailPage() {
   const location = useLocation();
   const [canvasLoadFailed, setCanvasLoadFailed] = useState(false);
 
-  const attempt = getAttemptById(attemptId);
+  const [isLoading, setIsLoading] = useState(true);
+  const [attempt, setAttempt] = useState(null);
+  const [prompt, setPrompt] = useState(null);
+  const [selfScore, setSelfScore] = useState(null);
+  const [aiFeedback, setAiFeedback] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+
+    getAttemptById(attemptId)
+      .then(async (attemptData) => {
+        if (cancelled) return;
+        setAttempt(attemptData);
+        if (!attemptData) {
+          setIsLoading(false);
+          return;
+        }
+        const [promptData, selfScoreData, aiFeedbackData] = await Promise.all([
+          getPromptById(attemptData.promptId),
+          getSelfScoreForAttempt(attemptData.id),
+          getAiFeedbackForAttempt(attemptData.id),
+        ]);
+        if (cancelled) return;
+        setPrompt(promptData);
+        setSelfScore(selfScoreData);
+        setAiFeedback(aiFeedbackData);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAttempt(null);
+        setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId]);
 
   function handleBack() {
     // location.key is "default" when there's no in-app history to return
@@ -72,6 +107,17 @@ export default function AttemptDetailPage() {
     } else {
       navigate("/progress");
     }
+  }
+
+  if (isLoading) {
+    return (
+      <PageShell>
+        <PageHeader title="Attempt" subtitle="Loading this attempt…" />
+        <div className="flex justify-center py-12">
+          <LoadingIndicator text="Loading attempt…" />
+        </div>
+      </PageShell>
+    );
   }
 
   if (!attempt) {
@@ -93,9 +139,6 @@ export default function AttemptDetailPage() {
     );
   }
 
-  const prompt = getPromptById(attempt.promptId);
-  const selfScore = getSelfScoreForAttempt(attempt.id);
-  const aiFeedback = getAiFeedbackForAttempt(attempt.id);
   const selfTotal = selfScore ? scoreTotal(selfScore.scores) : 0;
   const aiTotal = aiFeedback ? scoreTotal(aiFeedback.scores) : 0;
 
@@ -148,9 +191,11 @@ export default function AttemptDetailPage() {
             alt={`Whiteboard sketch of the design solution for "${prompt?.title ?? "this attempt"}"`}
             className="w-full rounded-lg border border-neutral-200"
           />
-          <p className="text-caption text-neutral-500">
-            Placeholder — real canvas snapshots will appear here once export is wired up.
-          </p>
+          {canvasLoadFailed && (
+            <p className="text-caption text-neutral-500">
+              The original canvas snapshot couldn't be loaded — showing a placeholder instead.
+            </p>
+          )}
         </CardContent>
       </Card>
 
