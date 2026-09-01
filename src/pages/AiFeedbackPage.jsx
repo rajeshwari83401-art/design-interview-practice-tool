@@ -12,7 +12,7 @@ import {
   CriterionComparisonCard,
   ScoreTotal,
 } from "../components/ui";
-import { getPromptById } from "../data/mock";
+import { getPromptById } from "../lib/prompts";
 import { requestAiFeedback } from "../lib/aiFeedback";
 import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
 
@@ -25,12 +25,33 @@ import { RUBRIC_CRITERIA, MAX_SCORE, scoreTotal } from "../data/rubric";
 export default function AiFeedbackPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const prompt = getPromptById(searchParams.get("prompt"));
+  const promptId = searchParams.get("prompt");
   const { ratings: selfRatings, attemptId, notesText, canvasImageBase64 } = location.state ?? {};
 
+  const [prompt, setPrompt] = useState(null);
+  const [promptLoading, setPromptLoading] = useState(true);
   const [status, setStatus] = useState("loading"); // "loading" | "error" | "ready"
   const [feedback, setFeedback] = useState(null);
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPromptLoading(true);
+    getPromptById(promptId)
+      .then((data) => {
+        if (cancelled) return;
+        setPrompt(data);
+        setPromptLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPrompt(null);
+        setPromptLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [promptId]);
 
   useEffect(() => {
     if (!prompt || !selfRatings || !attemptId || !canvasImageBase64) return;
@@ -57,6 +78,18 @@ export default function AiFeedbackPage() {
       cancelled = true;
     };
   }, [prompt, selfRatings, attemptId, canvasImageBase64, notesText, attempt]);
+
+  if (promptLoading) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="AI Feedback"
+          subtitle="See how AI scoring compares to your self-review."
+        />
+        <FeedbackSkeleton />
+      </PageShell>
+    );
+  }
 
   if (!prompt || !selfRatings || !attemptId || !canvasImageBase64) {
     return (

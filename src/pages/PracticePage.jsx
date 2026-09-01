@@ -13,9 +13,10 @@ import {
   EmptyState,
   LoadingIndicator,
 } from "../components/ui";
-import { getPromptById, CATEGORY_LABELS } from "../data/mock";
+import { CATEGORY_LABELS } from "../data/mock";
 import { useAuth } from "../contexts/AuthContext";
 import { createAttempt } from "../lib/attempts";
+import { getPromptById } from "../lib/prompts";
 
 const excalidrawModule = import("@excalidraw/excalidraw");
 
@@ -87,7 +88,28 @@ export default function PracticePage() {
   const location = useLocation();
   const { user } = useAuth();
 
-  const prompt = getPromptById(searchParams.get("prompt"));
+  const promptId = searchParams.get("prompt");
+  const [prompt, setPrompt] = useState(null);
+  const [promptLoading, setPromptLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPromptLoading(true);
+    getPromptById(promptId)
+      .then((data) => {
+        if (cancelled) return;
+        setPrompt(data);
+        setPromptLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPrompt(null);
+        setPromptLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [promptId]);
 
   const [phase, setPhase] = useState("setup"); // "setup" | "running" | "timeUp" | "submitted"
   const [selectedDuration, setSelectedDuration] = useState(DEFAULT_DURATION);
@@ -158,6 +180,17 @@ export default function PracticePage() {
       document.removeEventListener("click", handleDocumentClick, true);
     };
   }, [isSessionActive, location.pathname, location.search]);
+
+  if (promptLoading) {
+    return (
+      <PageShell>
+        <PageHeader title="Practice" subtitle="Pick a challenge and start your timed session." />
+        <div className="flex justify-center py-12">
+          <LoadingIndicator text="Loading challenge…" />
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!prompt) {
     return (

@@ -17,6 +17,11 @@ dist-ssr
 .env.*
 !.env.example
 
+# Firebase Admin SDK service account keys (used locally by scripts/,
+# e.g. seedPrompts.js) — never commit these regardless of filename.
+*serviceAccountKey*.json
+*firebase-adminsdk*.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

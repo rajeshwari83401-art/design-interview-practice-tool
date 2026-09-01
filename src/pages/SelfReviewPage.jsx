@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
-import { Card, CardContent, Button, EmptyState } from "../components/ui";
-import { getPromptById } from "../data/mock";
+import { Card, CardContent, Button, EmptyState, LoadingIndicator } from "../components/ui";
+import { getPromptById } from "../lib/prompts";
 import { RUBRIC_CRITERIA, RATING_SCALE_LABELS } from "../data/rubric";
 
 const MAX_SCORE = RUBRIC_CRITERIA.length * 5;
@@ -18,10 +18,31 @@ export default function SelfReviewPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const prompt = getPromptById(searchParams.get("prompt"));
+  const promptId = searchParams.get("prompt");
   const { attemptId, notesText, canvasImageBase64 } = location.state ?? {};
 
+  const [prompt, setPrompt] = useState(null);
+  const [promptLoading, setPromptLoading] = useState(true);
   const [ratings, setRatings] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+    setPromptLoading(true);
+    getPromptById(promptId)
+      .then((data) => {
+        if (cancelled) return;
+        setPrompt(data);
+        setPromptLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPrompt(null);
+        setPromptLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [promptId]);
 
   const ratedCount = Object.keys(ratings).length;
   const allRated = ratedCount === RUBRIC_CRITERIA.length;
@@ -36,6 +57,17 @@ export default function SelfReviewPage() {
     navigate(`/practice/feedback?prompt=${prompt.id}`, {
       state: { ratings, attemptId, notesText, canvasImageBase64 },
     });
+  }
+
+  if (promptLoading) {
+    return (
+      <PageShell>
+        <PageHeader title="Self-Review" subtitle="Rate your own attempt against the rubric." />
+        <div className="flex justify-center py-12">
+          <LoadingIndicator text="Loading…" />
+        </div>
+      </PageShell>
+    );
   }
 
   if (!prompt || !attemptId) {
