@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -68,11 +69,14 @@ export default function ProgressPage() {
   const [sortKey, setSortKey] = useState("timestamp");
   const [sortDir, setSortDir] = useState("desc");
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [rows, setRows] = useState([]);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setHasError(false);
 
     getAttemptsForUser(user.id)
       .then(async (attempts) => {
@@ -82,16 +86,22 @@ export default function ProgressPage() {
         setRows(builtRows);
         setIsLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        // Logged, not swallowed — a failed query (e.g. a missing
+        // Firestore composite index) needs to look different from a
+        // genuinely empty result, both to the user and to whoever's
+        // debugging it in the console.
+        console.error("Failed to load attempts for progress page:", error);
         setRows([]);
+        setHasError(true);
         setIsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user.id]);
+  }, [user.id, retryCount]);
 
   if (isLoading) {
     return (
@@ -103,6 +113,28 @@ export default function ProgressPage() {
         <div className="flex justify-center py-12">
           <LoadingIndicator text="Loading your progress…" />
         </div>
+      </PageShell>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Progress"
+          subtitle="Track how your self-review and AI scores trend over time."
+        />
+        <EmptyState
+          titleAs="h2"
+          icon={<AlertTriangle className="size-5" aria-hidden="true" />}
+          title="Couldn't load your progress"
+          description="Something went wrong fetching your attempts. Check the browser console for details, or try again."
+          action={
+            <Button variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>
+              Retry
+            </Button>
+          }
+        />
       </PageShell>
     );
   }

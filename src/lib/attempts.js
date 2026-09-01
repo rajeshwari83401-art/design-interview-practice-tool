@@ -3,7 +3,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -66,15 +65,19 @@ export async function saveSelfScores(attemptId, selfScores) {
   await updateDoc(doc(db, ATTEMPTS_COLLECTION, attemptId), { selfScores });
 }
 
-/** All attempts belonging to the given user, oldest first. */
+/** All attempts belonging to the given user, oldest first. Sorted
+ * client-side rather than via an `orderBy("timestamp")` clause on the
+ * query — combined with the `where("userId", ...)` equality filter,
+ * that would need a composite index in real Firestore (the emulator
+ * doesn't enforce this, so it's easy to miss locally). Sorting a
+ * single user's attempt history in memory is simpler than managing a
+ * Firestore index for what's a small, per-user dataset. */
 export async function getAttemptsForUser(userId) {
-  const attemptsQuery = query(
-    collection(db, ATTEMPTS_COLLECTION),
-    where("userId", "==", userId),
-    orderBy("timestamp", "asc"),
-  );
+  const attemptsQuery = query(collection(db, ATTEMPTS_COLLECTION), where("userId", "==", userId));
   const snapshot = await getDocs(attemptsQuery);
-  return snapshot.docs.map((docSnap) => toClientAttempt(docSnap.id, docSnap.data()));
+  return snapshot.docs
+    .map((docSnap) => toClientAttempt(docSnap.id, docSnap.data()))
+    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 }
 
 /** Looks up an attempt by its own id. Returns null if no attempt matches. */

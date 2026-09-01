@@ -87,8 +87,9 @@ export default function AttemptDetailPage() {
         setAiFeedback(aiFeedbackData);
         setIsLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        console.error("Failed to load attempt detail:", error);
         setAttempt(null);
         setIsLoading(false);
       });

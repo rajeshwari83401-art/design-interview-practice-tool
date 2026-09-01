@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Award, CalendarCheck, Flame, ListChecks, Sparkles, Timer } from "lucide-react";
+import { AlertTriangle, Award, CalendarCheck, Flame, ListChecks, Sparkles, Timer } from "lucide-react";
 import { PageShell, PageHeader } from "../components/layout";
 import {
   StatCard,
@@ -166,12 +166,15 @@ async function buildRecentRows(attempts) {
 export default function DashboardPage() {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [attempts, setAttempts] = useState([]);
   const [recentRows, setRecentRows] = useState([]);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setHasError(false);
 
     getAttemptsForUser(user.id)
       .then(async (data) => {
@@ -183,17 +186,23 @@ export default function DashboardPage() {
         setRecentRows(rows);
         setIsLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        // Logged, not swallowed — a failed query (e.g. a missing
+        // Firestore composite index) needs to look different from a
+        // genuinely empty result, both to the user and to whoever's
+        // debugging it in the console.
+        console.error("Failed to load attempts for dashboard:", error);
         setAttempts([]);
         setRecentRows([]);
+        setHasError(true);
         setIsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user.id]);
+  }, [user.id, retryCount]);
 
   const isEmpty = attempts.length === 0;
   const stats = isEmpty ? null : computeDashboardStats(attempts);
@@ -207,11 +216,23 @@ export default function DashboardPage() {
       />
 
       <p className="sr-only" role="status" aria-live="polite">
-        {isLoading ? "Loading your dashboard…" : "Dashboard loaded."}
+        {isLoading ? "Loading your dashboard…" : hasError ? "Dashboard failed to load." : "Dashboard loaded."}
       </p>
 
       {isLoading ? (
         <DashboardSkeleton />
+      ) : hasError ? (
+        <EmptyState
+          titleAs="h2"
+          icon={<AlertTriangle className="size-5" aria-hidden="true" />}
+          title="Couldn't load your dashboard"
+          description="Something went wrong fetching your attempts. Check the browser console for details, or try again."
+          action={
+            <Button variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>
+              Retry
+            </Button>
+          }
+        />
       ) : isEmpty ? (
         <EmptyState
           titleAs="h2"
