@@ -3,9 +3,15 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  deleteUser,
   signOut,
 } from "firebase/auth";
-import { auth } from "./firebase";
+import { collection, deleteDoc, getDocs, query, where } from "firebase/firestore";
+import { deleteObject, ref } from "firebase/storage";
+import { auth, db, storage } from "./firebase";
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -26,6 +32,52 @@ export function signInWithGoogle() {
 
 export function logOut() {
   return signOut(auth);
+}
+
+/** Which provider the signed-in user authenticated with — "google.com"
+ * or "password" — so the UI knows which reauthentication flow to offer
+ * if deleteAccount() hits auth/requires-recent-login. */
+export function getAuthProviderId() {
+  return auth.currentUser?.providerData[0]?.providerId ?? null;
+}
+
+/** Re-proves identity via Google before a retried deleteAccount() call. */
+export function reauthenticateWithGoogle() {
+  return reauthenticateWithPopup(auth.currentUser, googleProvider);
+}
+
+/** Re-proves identity via password before a retried deleteAccount() call. */
+export function reauthenticateWithPassword(password) {
+  const credential = EmailAuthProvider.credential(auth.currentUser.email, password);
+  return reauthenticateWithCredential(auth.currentUser, credential);
+}
+
+/**
+ * Permanently deletes the signed-in user's account: every attempt
+ * document they own (and that attempt's canvas snapshot in Storage,
+ * looked up by the same {uid}/{attemptId}.png path createAttempt wrote
+ * it to), then the Firebase Auth account itself. A missing/already-gone
+ * Storage file is ignored rather than failing the whole deletion.
+ *
+ * Firebase requires a "recent" sign-in to delete an account — if the
+ * session has gone stale this throws auth/requires-recent-login, and
+ * the caller should reauthenticate (via reauthenticateWithGoogle or
+ * reauthenticateWithPassword above) and call this again.
+ */
+export async function deleteAccount() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("No signed-in user to delete.");
+  const uid = user.uid;
+
+  const attemptsSnapshot = await getDocs(query(collection(db, "attempts"), where("userId", "==", uid)));
+  await Promise.all(
+    attemptsSnapshot.docs.map(async (attemptDoc) => {
+      await deleteObject(ref(storage, `attempts/${uid}/${attemptDoc.id}.png`)).catch(() => {});
+      await deleteDoc(attemptDoc.ref);
+    }),
+  );
+
+  await deleteUser(user);
 }
 
 /**
@@ -74,6 +126,11 @@ export function mapAuthError(error) {
       return {
         field: null,
         message: "An account already exists with this email using a different sign-in method.",
+      };
+    case "auth/requires-recent-login":
+      return {
+        field: null,
+        message: "For your security, please confirm it's you before this can continue.",
       };
     default:
       return { field: null, message: "Something went wrong. Please try again." };

@@ -1,8 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, LogOut, Menu as MenuIcon, User, X } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu as MenuIcon, Trash2, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useAuth } from "../../contexts/AuthContext";
+import { Button, Input, Modal } from "../ui";
+import {
+  deleteAccount,
+  getAuthProviderId,
+  mapAuthError,
+  reauthenticateWithGoogle,
+  reauthenticateWithPassword,
+} from "../../lib/auth";
 
 /**
  * TopNav — persistent app header: logo (left), pill-shaped section nav
@@ -230,6 +238,7 @@ function ProfileMenu({ user }) {
   const menuId = useId();
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const initials = user.name
     .split(" ")
     .map((part) => part[0])
@@ -299,28 +308,156 @@ function ProfileMenu({ user }) {
             <p className="truncate text-small font-semibold text-neutral-900">{user.name}</p>
             <p className="truncate text-caption text-neutral-500">{user.email}</p>
           </div>
-          <Link
-            role="menuitem"
-            tabIndex={-1}
-            to="/dashboard"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-small text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-50"
-          >
-            <User className="size-4" aria-hidden="true" />
-            Profile
-          </Link>
           <button
             type="button"
             role="menuitem"
             tabIndex={-1}
             onClick={handleLogout}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-small text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-small text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-50"
           >
             <LogOut className="size-4" aria-hidden="true" />
             Log out
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => {
+              setOpen(false);
+              setDeleteModalOpen(true);
+            }}
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-small text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Delete my account
+          </button>
         </div>
       )}
+      <DeleteAccountModal open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} />
     </div>
+  );
+}
+
+/**
+ * DeleteAccountModal — confirms, then permanently deletes the signed-in
+ * user's account and all their data (see lib/auth.js's deleteAccount).
+ * Firebase requires a "recent" sign-in for this; if the session has
+ * gone stale, a Google user is silently re-prompted via the Google
+ * popup, while a password user is asked to re-enter their password
+ * inline before the deletion is retried.
+ */
+function DeleteAccountModal({ open, onClose }) {
+  const navigate = useNavigate();
+  const [step, setStep] = useState("confirm"); // "confirm" | "password" | "deleting"
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setStep("confirm");
+    setPassword("");
+    setError("");
+  }, [open]);
+
+  async function handleConfirmDelete() {
+    setStep("deleting");
+    setError("");
+    try {
+      await deleteAccount();
+      navigate("/login");
+      return;
+    } catch (err) {
+      if (err?.code !== "auth/requires-recent-login") {
+        setStep("confirm");
+        setError(mapAuthError(err).message);
+        return;
+      }
+    }
+
+    // Session was stale — reauthenticate, then retry once.
+    if (getAuthProviderId() === "google.com") {
+      try {
+        await reauthenticateWithGoogle();
+        await deleteAccount();
+        navigate("/login");
+      } catch (err) {
+        setStep("confirm");
+        setError(mapAuthError(err).message);
+      }
+    } else {
+      setStep("password");
+    }
+  }
+
+  async function handlePasswordReauthAndDelete() {
+    setStep("deleting");
+    setError("");
+    try {
+      await reauthenticateWithPassword(password);
+      await deleteAccount();
+      navigate("/login");
+    } catch (err) {
+      setStep("password");
+      setError(mapAuthError(err).message);
+    }
+  }
+
+  const isDeleting = step === "deleting";
+  const isPasswordStep = step === "password";
+
+  return (
+    <Modal
+      open={open}
+      onClose={isDeleting ? () => {} : onClose}
+      title={isPasswordStep ? "Confirm it's you" : "Delete your account?"}
+      description={
+        isPasswordStep
+          ? "For your security, re-enter your password to confirm before your account is deleted."
+          : "This permanently deletes your account, every timed practice attempt, and all AI feedback. This can't be undone."
+      }
+      footer={
+        isPasswordStep ? (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={isDeleting}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={handlePasswordReauthAndDelete}
+              loading={isDeleting}
+              disabled={isDeleting || !password}
+            >
+              Confirm &amp; Delete
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={isDeleting}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleConfirmDelete} loading={isDeleting} disabled={isDeleting}>
+              Delete My Account
+            </Button>
+          </>
+        )
+      }
+    >
+      {isPasswordStep && (
+        <Input
+          label="Password"
+          hideLabel
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      )}
+      {error && (
+        <p role="alert" className={cn("text-small font-medium text-danger-600", isPasswordStep && "mt-3")}>
+          {error}
+        </p>
+      )}
+    </Modal>
   );
 }
