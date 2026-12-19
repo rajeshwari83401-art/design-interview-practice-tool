@@ -1,0 +1,95 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny: nothing is readable or writable unless a rule below
+    // explicitly allows it. This alone already rejects every
+    // unauthenticated request, since every rule below requires
+    // request.auth != null on top of it.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Prompts are seeded/managed outside the client (e.g. via the Admin
+    // SDK or console) — any signed-in user can read them, but no client
+    // write is ever allowed.
+    match /prompts/{promptId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // The 5 fixed rubric criteria ids — kept in sync with
+    // src/data/rubric.js and functions/index.js's RUBRIC_CRITERIA.
+    function rubricCriteria() {
+      return [
+        "problemFraming",
+        "userConsideration",
+        "structureOfThought",
+        "tradeoffReasoning",
+        "communicationClarity",
+      ];
+    }
+
+    // A freshly-created attempt: owned by the caller, every required
+    // field present with a sane type, no extra fields — in particular,
+    // `selfScores` and `aiFeedback` may NOT be set at creation time, so
+    // a client can't forge either by baking them into the initial write
+    // instead of going through the (separately validated) update path.
+    // `timestamp == request.time` is Firestore's documented way to
+    // confirm a field was actually written via serverTimestamp(), not
+    // an arbitrary client-supplied date.
+    function isValidNewAttempt(data) {
+      return data.keys().hasOnly(
+          ["userId", "promptId", "canvasJson", "canvasSnapshotUrl", "notesText", "timeSpentMinutes", "timestamp"]
+        )
+        && data.userId == request.auth.uid
+        && data.promptId is string && data.promptId.size() > 0
+        && exists(/databases/$(database)/documents/prompts/$(data.promptId))
+        && data.canvasJson is map
+        && data.canvasSnapshotUrl is string && data.canvasSnapshotUrl.size() > 0
+        && data.notesText is string
+        && data.timeSpentMinutes is number && data.timeSpentMinutes >= 0
+        && data.timestamp == request.time;
+    }
+
+    // One rubric score: an integer 1-5, matching the Self-Review UI's
+    // fixed 5-point scale.
+    function isValidScore(score) {
+      return score is int && score >= 1 && score <= 5;
+    }
+
+    // The `selfScores` map a client is allowed to add onto its own
+    // attempt: exactly the 5 fixed criteria, each a valid 1-5 score —
+    // no missing criteria, no extra keys, no out-of-range or
+    // non-integer values.
+    function isValidSelfScores(scores) {
+      return scores is map
+        && scores.keys().hasOnly(rubricCriteria())
+        && scores.keys().hasAll(rubricCriteria())
+        && isValidScore(scores.problemFraming)
+        && isValidScore(scores.userConsideration)
+        && isValidScore(scores.structureOfThought)
+        && isValidScore(scores.tradeoffReasoning)
+        && isValidScore(scores.communicationClarity);
+    }
+
+    // Attempts belong to exactly one user. A user may only create an
+    // attempt tagged with their own uid (and only a well-formed one —
+    // see isValidNewAttempt), and may only read or delete attempts
+    // whose stored userId matches their own uid. Updates are scoped
+    // further: a client may only add its own well-formed `selfScores`
+    // onto an attempt it already owns — every other field (canvasJson,
+    // canvasSnapshotUrl, promptId, userId, and `aiFeedback`, which only
+    // the generateAiFeedback Cloud Function's Admin SDK call is ever
+    // allowed to set) is immutable from the client's side once created.
+    match /attempts/{attemptId} {
+      allow create: if request.auth != null && isValidNewAttempt(request.resource.data);
+      allow read, delete: if request.auth != null
+        && resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["selfScores"])
+        && isValidSelfScores(request.resource.data.selfScores);
+    }
+  }
+}

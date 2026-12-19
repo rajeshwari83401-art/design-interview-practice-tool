@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   WhiteboardPrep design tokens
+
+   Every screen must be built from these tokens — colors, radius, shadow,
+   spacing, and type scale. Do not hardcode hex values, arbitrary pixel
+   radii/shadows, or one-off font sizes in components; extend this file
+   instead so the whole app stays visually consistent.
+   ========================================================================== */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+
+  /* ---- Primary (deep indigo/violet) ------------------------------------ */
+  --color-primary-50: #f5f4ff;
+  --color-primary-100: #ece9fe;
+  --color-primary-200: #dad4fd;
+  --color-primary-300: #beb2fb;
+  --color-primary-400: #9c88f6;
+  --color-primary-500: #7f63ee;
+  --color-primary-600: #5b4fe8;
+  --color-primary-700: #4b3fcf;
+  --color-primary-800: #3d34a8;
+  --color-primary-900: #332e85;
+  --color-primary-950: #1f1b52;
+
+  /* ---- Accent (violet-pink, used sparingly for gradients/highlights) --- */
+  --color-accent-50: #fdf4ff;
+  --color-accent-100: #fae8ff;
+  --color-accent-200: #f3d0fe;
+  --color-accent-300: #e9a9fc;
+  --color-accent-400: #db76f8;
+  --color-accent-500: #c948ec;
+  --color-accent-600: #ab2ecd;
+  --color-accent-700: #8b23a7;
+  --color-accent-800: #731f88;
+  --color-accent-900: #601d6f;
+  --color-accent-950: #3d0a47;
+
+  /* ---- Neutral (page background, borders, text) ------------------------ */
+  --color-neutral-0: #ffffff;
+  --color-neutral-50: #f7f7fb;
+  --color-neutral-100: #eeeef4;
+  --color-neutral-200: #e1e1ea;
+  --color-neutral-300: #c9c9d6;
+  --color-neutral-400: #a3a3b5;
+  --color-neutral-500: #6b6b80;
+  --color-neutral-600: #5c5c72;
+  --color-neutral-700: #45455a;
+  --color-neutral-800: #2b2b3d;
+  --color-neutral-900: #17171f;
+  --color-neutral-950: #0c0c12;
+
+  /* ---- Semantic status (never rely on color alone in components) ------- */
+  --color-success-50: #eefdf3;
+  --color-success-100: #d6fae2;
+  --color-success-500: #22b573;
+  --color-success-600: #17945c;
+  --color-success-700: #12744a;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fde0e0;
+  --color-danger-500: #e2483f;
+  --color-danger-600: #c9362d;
+  --color-danger-700: #a32a23;
+  --color-danger-800: #822119;
+
+  --color-warning-50: #fffaeb;
+  --color-warning-100: #fef0c7;
+  --color-warning-500: #e5a325;
+  --color-warning-600: #8a5f0b;
+
+  /* ---- Radius scale (large, soft) --------------------------------------- */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ---- Shadow scale (very soft/subtle) ---------------------------------- */
+  --shadow-xs: 0 1px 2px 0 rgb(23 23 31 / 0.04);
+  --shadow-sm: 0 2px 8px -2px rgb(23 23 31 / 0.06);
+  --shadow-md: 0 8px 24px -6px rgb(23 23 31 / 0.08);
+  --shadow-lg: 0 16px 40px -12px rgb(23 23 31 / 0.12);
+  --shadow-focus: 0 0 0 3px var(--color-primary-200);
+
+  /* ---- Type scale --------------------------------------------------------
+     Bold, tight headings down to small caption text. Pair each --text-*
+     with its own line-height via the --text-*--line-height variable. */
+  --text-display: 3rem;
+  --text-display--line-height: 1.05;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
+
+  --text-h1: 2.25rem;
+  --text-h1--line-height: 1.1;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.02em;
+
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 1.15;
+  --text-h2--font-weight: 700;
+  --text-h2--letter-spacing: -0.015em;
+
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.2;
+  --text-h3--font-weight: 600;
+  --text-h3--letter-spacing: -0.01em;
+
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.55;
+  --text-body-lg--font-weight: 400;
+
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-body--font-weight: 400;
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
+  --text-small--font-weight: 500;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 500;
+  --text-caption--letter-spacing: 0.01em;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-neutral-200);
+  }
+
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    background-color: var(--color-neutral-50);
+    color: var(--color-neutral-900);
+  }
+
+  /* Consistent, clearly visible focus ring on every interactive element —
+     do not rely on the browser default outline. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+
+.canvas-container, .notes-container {
+  max-height: 400px;
+  overflow-y: auto;
+}
+.canvas-container img{
+  max-width: 50%;
+  margin: 0 auto;
+}
+
+.notes-container {
+    max-height: 500px;   
+}
